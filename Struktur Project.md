@@ -37,8 +37,7 @@ kunjungi branch **[example/simple-case](https://github.com/knittotextile/rest-bo
 │  │  ├─ config					# configurasi dan constans
 │  │  ├─ helpers				# function-function general seperti stringFormatter, dateFormatter etc
 │  │  └─ types					# general types (semua file disini gunakan format .d.ts)
-│  ├─ repositories			# kumpulan query ataupun logic interaksi ke db yang ada kemungkinan di sharing, process update, insert dan delete wajib di simpan di folder ini
-│  └─ services					# kumpulan kode logic aplikasi yang berhubungan dengan flow bisnis dan ada kemungkinan di sharing
+│  ├─ shared			      # kumpulan kode logic aplikasi yang berhubungan dengan flow bisnis yang reusable, dan tidak termasuk ke dalam domain path http manapun
 ├─ storage							# tempat penyimpanan file-file yang dibutuhkan aplikasi
 │  └─ static						# file yang tidak akan berubah secara dinamis
 │     ├─ private				# file yang hanya bisa diakses oleh aplikasi

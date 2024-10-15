@@ -1,5 +1,5 @@
 import { TRequestFunction } from '@knittotextile/knitto-http';
-import { APP_NAME, APP_VERSION } from '@root/libs/config';
+import { APP_NAME, APP_VERSION } from '@/libs/config';
 import { TSampleValidation } from './home.request';
 
 export const home: TRequestFunction = async () => {

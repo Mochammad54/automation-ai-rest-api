@@ -27,7 +27,7 @@
 		"skipLibCheck": true,
 		"typeRoots": ["./node_modules/@types", "src/libs/types"],
 		"paths": {
-			"@root/*": ["./src/*"],
+			"@/*": ["./src/*"],
 			"@http/*": ["./src/app/http/*"],
 			"@httpController/*": ["./src/app/http/controller/*"],
 			"@httpMiddlewares/*": ["./src/app/http/middleware/*"],

@@ -1,6 +1,6 @@
 import { logger } from '@knittotextile/knitto-core-backend';
 import rabbitSubscribers from '@knittotextile/knitto-rabbitmq/dist/rabbit-subscriber';
-import { rabbitMQConfig } from '@root/libs/config';
+import { rabbitMQConfig } from '@/libs/config';
 const queueName = 'backendLogs';
 
 const listenLogs = rabbitSubscribers();

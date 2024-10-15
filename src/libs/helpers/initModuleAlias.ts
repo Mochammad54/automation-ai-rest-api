@@ -6,7 +6,7 @@ import path from 'path';
 	try {
 		if (path.basename(require.main.path) !== 'data:text') {
 			moduleAlias.addAliases({
-				'@root': path.join(process.cwd(), 'dist'),
+				'@': path.join(process.cwd(), 'dist'),
 				'@http': path.join(process.cwd(), 'dist/app/http/'),
 				'@httpController': path.join(
 					process.cwd(),

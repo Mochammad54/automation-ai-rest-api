@@ -1,6 +1,6 @@
-import{ rabbitMQConfig } from '@root/libs/config';
+import{ rabbitMQConfig } from '@/libs/config';
 import { logger } from '@knittotextile/knitto-core-backend';
-import rabbitConnection from '@root/libs/config/rabbitConnection';
+import rabbitConnection from '@/libs/config/rabbitConnection';
 
 async function sendLogs(message: listenerQueue.EventMessageData) {
 	try {

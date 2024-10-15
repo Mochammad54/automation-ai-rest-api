@@ -1,7 +1,7 @@
 import './libs/helpers/initModuleAlias';
 import { dump } from '@knittotextile/knitto-core-backend';
 import httpServer from '@http/index';
-// import messageBroker from '@root/app/messageBroker';
+// import messageBroker from '@/app/messageBroker';
 // import mysqlConnection from './libs/config/mysqlConnection';
 // import rabbitConnection from './libs/config/rabbitConnection';
 

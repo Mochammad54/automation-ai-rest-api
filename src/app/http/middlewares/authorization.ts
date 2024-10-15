@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { ExpressType, sendResponse } from '@knittotextile/knitto-http';
-import { APP_SECRET_KEY } from '@root/libs/config';
+import { APP_SECRET_KEY } from '@/libs/config';
 
 const authorizeMiddlware = (req: ExpressType.Request, res: ExpressType.Response, next: ExpressType.NextFunction) => {
 	const tokenHeader = req.headers.authorization;

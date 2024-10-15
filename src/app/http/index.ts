@@ -1,6 +1,6 @@
 import { logger } from '@knittotextile/knitto-core-backend';
 import { ExpressServer } from '@knittotextile/knitto-http';
-import { APP_EXPOSE_DOCS, APP_NAME, APP_PORT_HTTP, APP_VERSION } from '@root/libs/config';
+import { APP_EXPOSE_DOCS, APP_NAME, APP_PORT_HTTP, APP_VERSION } from '@/libs/config';
 import expressJSDocSwagger from 'express-jsdoc-swagger';
 import path from 'path';
 

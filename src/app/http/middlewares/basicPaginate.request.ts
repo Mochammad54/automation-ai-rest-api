@@ -1,5 +1,5 @@
 import { any, InferOutput, minValue, number, object, pipe, transform } from 'valibot';
-import { ERROR_VALIDATION_MSG } from '@root/libs/config/errorMessage';
+import { ERROR_VALIDATION_MSG } from '@/libs/config/errorMessage';
 
 const basicPaginate = object({
 	page: pipe(
