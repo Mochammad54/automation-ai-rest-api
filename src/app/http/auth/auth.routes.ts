@@ -46,7 +46,7 @@ const router = Router();
  * }
  */
 router.post(
-	'/login',
+	'/auth/login',
 	requestValidator({
 		requestType: 'body',
 		type: request.loginValidation
@@ -69,6 +69,6 @@ router.post(
  *   "result": null
  * }
  */
-router.get('/logout', requestHandler(controller.logout));
+router.get('/auth/logout', requestHandler(controller.logout));
 
 export default router;
