@@ -1,6 +1,6 @@
 {
 	"name": "rest-boilerplate-ts",
-	"version": "0.6.0",
+	"version": "0.7.1",
 	"main": "index.ts",
 	"scripts": {
 		"prepare": "husky || true",

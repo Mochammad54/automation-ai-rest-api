@@ -1,3 +1,7 @@
+/**
+ * File ini berfungsi untuk melakukan inisialisasi module alias pada hasil build
+ */
+
 import moduleAlias from 'module-alias';
 import { logger } from '@knittotextile/knitto-core-backend';
 import path from 'path';

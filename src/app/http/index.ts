@@ -3,6 +3,7 @@ import { ExpressServer } from '@knittotextile/knitto-http';
 import { APP_EXPOSE_DOCS, APP_NAME, APP_PORT_HTTP, APP_VERSION } from '@/libs/config';
 import expressJSDocSwagger from 'express-jsdoc-swagger';
 import path from 'path';
+import authorizeMiddleware from '@/libs/middlewares/authorization.middleware';
 
 async function httpServer() {
 	try {
@@ -17,6 +18,10 @@ async function httpServer() {
 		});
 
 		expressJSDocSwagger(server.app)(swaggerOptions);
+
+		// semua endpoint secara default perlu login,
+		// jika ingin bypass pengecekan token tambahkan path ke file ./libs/config/guestPathHttp.ts
+		server.pushGlobalMiddleware(authorizeMiddleware);
 
 		await server.start();
 	} catch (error) {

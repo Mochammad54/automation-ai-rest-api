@@ -22,6 +22,10 @@ class BaseRepository {
 		return exec;
 	}
 
+	/**
+	 * Jika set connection menggunakan koneksi dari transaksi setelah repo selesai digunakan
+	 * paggil method resetConnection()
+	 */
 	async setConnection(conn: DBAdapter.IDBAdapter) {
 		this.dbConnector = conn;
 	}
