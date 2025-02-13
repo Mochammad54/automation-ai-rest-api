@@ -16,6 +16,11 @@ interface IGuestPathCfg {
  */
 const guestPath: IGuestPathCfg[] = [
 	{
+		path: '/socket.io',
+		withSubPath: true,
+		method: []
+	},
+	{
 		path: '/auth/login',
 		method: ['post']
 	},

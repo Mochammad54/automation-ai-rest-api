@@ -4,6 +4,7 @@ import { APP_EXPOSE_DOCS, APP_NAME, APP_PORT_HTTP, APP_VERSION } from '@/libs/co
 import expressJSDocSwagger from 'express-jsdoc-swagger';
 import path from 'path';
 import authorizeMiddleware from '@/libs/middlewares/authorization.middleware';
+import { initSocketIO } from '../ws';
 
 async function httpServer() {
 	try {
@@ -16,6 +17,10 @@ async function httpServer() {
 			},
 			port: APP_PORT_HTTP
 		});
+
+		// jika tidak perlu bisa dimatika dan uninstall libs socket io
+		// standar yang digunakan saat ini socket io v4
+		initSocketIO(server.httpServer);
 
 		expressJSDocSwagger(server.app)(swaggerOptions);
 

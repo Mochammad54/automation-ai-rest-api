@@ -17,7 +17,7 @@
 	"license": "MIT",
 	"dependencies": {
 		"@knittotextile/knitto-core-backend": "~0.1.2",
-		"@knittotextile/knitto-http": "~0.1.5",
+		"@knittotextile/knitto-http": "~0.1.7",
 		"@knittotextile/knitto-mysql": "~0.1.5",
 		"@knittotextile/knitto-rabbitmq": "^1.0.0",
 		"bcryptjs": "~2.4.3",
@@ -28,6 +28,7 @@
 		"module-alias": "~2.2.3",
 		"moment": "^2.30.1",
 		"node-singleflight": "^0.1.2",
+		"socket.io": "4",
 		"tslib": "~2.6.2",
 		"valibot": "^0.36.0"
 	},
