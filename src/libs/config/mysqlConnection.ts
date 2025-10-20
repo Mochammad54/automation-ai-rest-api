@@ -1,5 +1,5 @@
 import { MySqlConnector } from '@knittotextile/knitto-mysql';
-import { mysqlConfig, NODE_ENV } from '.';
+import { mysqlConfig, DEBUG_QUERY } from '.';
 
 const mysqlConnection = new MySqlConnector(
 	{
@@ -7,9 +7,12 @@ const mysqlConnection = new MySqlConnector(
 		database: mysqlConfig.NAME,
 		port: Number(mysqlConfig.PORT),
 		user: mysqlConfig.USER,
-		password: mysqlConfig.PASSWORD
+		password: mysqlConfig.PASSWORD,
+		connectionLimit: 20,
+		dateStrings: true,
+		maxPreparedStatements: 200
 	},
-	NODE_ENV !== 'production'
+	DEBUG_QUERY === 'true'
 );
 
 export default mysqlConnection;

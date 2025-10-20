@@ -1,7 +1,10 @@
-FROM node:20-alpine AS base
+FROM node:20-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
+RUN corepack prepare pnpm@9.15.3 --activate
+ENV TZ="Asia/Jakarta"
+RUN apt-get update && apt-get install -y tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 FROM base AS prod-deps

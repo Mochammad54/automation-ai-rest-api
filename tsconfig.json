@@ -31,9 +31,8 @@
 			"@http/*": ["./src/app/http/*"],
 			"@httpController/*": ["./src/app/http/controller/*"],
 			"@httpMiddlewares/*": ["./src/app/http/middleware/*"],
-			"@repositories/*": ["./src/repositories/*"],
-			"@libs/*": ["./src/libs/*"],
-			"@services/*": ["./src/services/*"]
+			"@shared/*": ["./src/shared/*"],
+			"@libs/*": ["./src/libs/*"]
 		}
 	},
 	"include": ["./**/*.ts"],
@@ -41,10 +40,6 @@
 		"node_modules",
 		"dist",
 		"database",
-		"tests",
-		"jest.config.ts",
-		"jest-http.config.ts",
-		"ecosystem.config.js",
-		"./**/*.spec.ts"
+		"ecosystem.config.js"
 	]
 }
