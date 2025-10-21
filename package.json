@@ -1,7 +1,23 @@
 {
 	"name": "rest-boilerplate-ts",
-	"version": "0.9.0",
-	"main": "index.ts",
+	"version": "0.10.0",
+	"description": "Production-ready TypeScript REST API Boilerplate untuk Knitto Textile - Built with Express.js, MySQL, and Domain-Driven Design",
+	"main": "dist/index.js",
+	"types": "dist/index.d.ts",
+	"private": true,
+	"engines": {
+		"node": ">=20.11.1",
+		"pnpm": ">=8.0.0"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/knittotextile/rest-boilerplate-ts.git"
+	},
+	"bugs": {
+		"url": "https://github.com/knittotextile/rest-boilerplate-ts/issues",
+		"email": "it01.knitto@gmail.com"
+	},
+	"homepage": "https://github.com/knittotextile/rest-boilerplate-ts#readme",
 	"scripts": {
 		"prepare": "husky || true",
 		"build": "rm -fr dist/* && npx tsc -p tsconfig.build.json",
@@ -9,17 +25,37 @@
 		"start:docker": "docker build -t knitto_boiler_plate:latest --build-arg github_token=${GITHUB_TOKEN} . && docker compose up -d",
 		"stop:docker": "docker compose down",
 		"dev": "tsx watch ./src/index.ts",
-		"lint": "eslint --fix **/*.ts",
+		"dev:debug": "DEBUG=* tsx watch ./src/index.ts",
+		"type-check": "tsc --noEmit",
+		"lint": "eslint **/*.ts",
+		"lint:fix": "eslint --fix **/*.ts",
 		"test": "jest",
-		"test:watch": "jest --watch"
+		"test:watch": "jest --watch",
+		"test:coverage": "jest --coverage"
 	},
-	"keywords": [],
-	"author": "Knitto Textile Dept IT",
-	"license": "MIT",
+	"keywords": [
+		"typescript",
+		"express",
+		"rest-api",
+		"boilerplate",
+		"mysql",
+		"domain-driven-design",
+		"knitto",
+		"backend",
+		"nodejs",
+		"valibot",
+		"production-ready"
+	],
+	"author": {
+		"name": "Knitto Textile IT Team",
+		"email": "it01.knitto@gmail.com",
+		"url": "https://github.com/knittotextile"
+	},
+	"license": "UNLICENSED",
 	"dependencies": {
-		"@knittotextile/knitto-core-backend": "~0.1.7",
-		"@knittotextile/knitto-http": "~0.1.10",
-		"@knittotextile/knitto-mysql": "~0.1.11",
+		"@knittotextile/knitto-core-backend": "~0.1.8",
+		"@knittotextile/knitto-http": "~0.1.11",
+		"@knittotextile/knitto-mysql": "~0.1.12",
 		"@knittotextile/knitto-rabbitmq": "^1.0.0",
 		"bcryptjs": "~2.4.3",
 		"dotenv": "~16.4.5",

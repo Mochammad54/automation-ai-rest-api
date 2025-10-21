@@ -1,0 +1,288 @@
+---
+description: Knitto Core Backend Library - Best Practices dan Guidelines
+globs:
+  - "**/*.ts"
+  - "**/*.js"
+alwaysApply: true
+---
+
+# @knittotextile/knitto-core-backend
+
+Core library untuk kebutuhan backend di Knitto. Library ini menyediakan utility dan helper functions untuk logging, error handling, dan operations management.
+
+## 📖 Dokumentasi Lengkap
+
+**Untuk API reference lengkap, lihat:**
+- README: `node_modules/@knittotextile/knitto-core-backend/README.md`
+- Repository: https://github.com/knittotextile/knitto-core-backend
+
+File ini HANYA berisi best practices dan guidelines penggunaan dalam context boilerplate.
+
+## 📦 Package yang Tersedia
+
+```typescript
+import {
+  logger,                        // Logger utama
+  createHttpLogger,              // HTTP request logger
+  dump,                          // Error display utility
+  moduleImporter,                // Auto-load modules
+  singleFlight,                  // Prevent race condition
+  InvalidParameterException,     // Parameter tidak valid
+  NotAuthorizationException,     // Akses ditolak
+  RequestAbortedByClient,        // Request dibatalkan
+  NotFoundException,             // Data tidak ditemukan
+  GeneralException               // Error umum
+} from '@knittotextile/knitto-core-backend';
+```
+
+## 🎯 Best Practices Penggunaan
+
+### 1. Logger - WAJIB Structured Logging
+```typescript
+// ✅ GOOD - Selalu berikan context object
+logger.info('User login successful', {
+  userId: user.id,
+  email: user.email,
+  timestamp: new Date()
+});
+
+logger.error('Database connection failed', error, {
+  database: 'mysql',
+  host: 'localhost',
+  operation: 'getUserById'
+});
+
+// ❌ BAD - String only tanpa context
+logger.info('User login');
+logger.error('Database error: ' + error.message);
+```
+
+### 2. HTTP Logger - Setup di Index
+```typescript
+// Setup di src/app/http/index.ts
+const httpLogger = createHttpLogger('./storage/logs/http.log', 'Asia/Jakarta');
+
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    httpLogger.info({
+      method: req.method,
+      url: req.url,
+      statusCode: res.statusCode,
+      responseTime: Date.now() - start,
+      userId: req.user?.id
+    });
+  });
+  next();
+});
+```
+
+### 3. Exception Classes - WAJIB Gunakan yang Tepat
+
+**Kapan menggunakan exception apa:**
+
+| Situasi | Exception Class | Contoh |
+|---------|----------------|--------|
+| Parameter tidak valid/salah format | `InvalidParameterException` | Email tidak valid, ID kosong |
+| User tidak punya akses | `NotAuthorizationException` | Bukan admin, token invalid |
+| Data tidak ditemukan di DB | `NotFoundException` | User tidak ada, Product tidak ada |
+| Request dibatalkan client | `RequestAbortedByClient` | Timeout, cancelled request |
+| Error lain yang tidak spesifik | `GeneralException` | Database error, External API error |
+
+```typescript
+// ✅ GOOD - Gunakan exception yang tepat + context
+const user = await User.findById(id);
+if (!user) {
+  throw new NotFoundException('User tidak ditemukan', { userId: id });
+}
+
+if (!email || !email.includes('@')) {
+  throw new InvalidParameterException('Email tidak valid', { email, userId });
+}
+
+if (!user.isAdmin) {
+  throw new NotAuthorizationException('Akses ditolak', {
+    userId: user.id,
+    requiredRole: 'admin',
+    currentRole: user.role
+  });
+}
+
+// ❌ BAD - Generic Error tanpa context
+throw new Error('User tidak ditemukan');
+throw new NotFoundException('Data tidak ditemukan'); // Tidak ada context
+```
+
+### 4. Single Flight - Untuk Expensive Operations
+
+**HANYA gunakan untuk:**
+- ✅ Database query yang expensive
+- ✅ External API calls
+- ✅ File processing operations
+- ✅ Resource initialization
+
+**JANGAN gunakan untuk:**
+- ❌ Simple operations (calculation, string manipulation)
+- ❌ Operations yang sudah cukup cepat
+- ❌ Operations yang harus dijalankan setiap kali (tidak boleh di-share)
+
+```typescript
+// ✅ GOOD - Expensive database operation
+const getUserData = async (userId: string) => {
+  return singleFlight(`user-${userId}`, async () => {
+    logger.info('Fetching user from database', { userId });
+    return await db.users.findOne({ id: userId });
+  });
+};
+
+// ✅ GOOD - External API call
+const fetchProductDetails = async (productId: string, locale: string) => {
+  const key = `product-${productId}-${locale}`;
+  return singleFlight(key, async () => {
+    return await externalAPI.getProduct(productId, locale);
+  });
+};
+
+// ❌ BAD - Terlalu simple, tidak perlu single flight
+return singleFlight('counter', async () => {
+  return counter++;
+});
+
+// ❌ BAD - Generic key, harus specific
+return singleFlight('data', async () => { ... });
+```
+
+### 5. Module Importer - Untuk Auto-loading
+
+```typescript
+// ✅ GOOD - Auto-load routes dengan type safety
+interface RouteModule {
+  default: RouteDefinition[];
+}
+
+const routeModules = await moduleImporter<RouteModule>('./src/app/http');
+routeModules.forEach(module => {
+  module.default.forEach(route => {
+    // Register route
+  });
+});
+```
+
+## 🚫 Yang HARUS Dihindari
+
+1. ❌ **Jangan gunakan generic Error**
+   ```typescript
+   throw new Error('Data tidak valid'); // BAD
+   throw new InvalidParameterException('Data tidak valid', { data }); // GOOD
+   ```
+
+2. ❌ **Jangan log tanpa context object**
+   ```typescript
+   logger.info('Processing data'); // BAD
+   logger.info('Processing data', { userId, dataType, count }); // GOOD
+   ```
+
+3. ❌ **Jangan overuse single flight**
+   ```typescript
+   // BAD - Terlalu simple
+   singleFlight('add', async () => a + b);
+
+   // GOOD - Expensive operation
+   singleFlight(`fetch-${id}`, async () => await db.query(...));
+   ```
+
+4. ❌ **Jangan catch error tanpa handle atau re-throw**
+   ```typescript
+   // BAD
+   try {
+     await operation();
+   } catch (error) {
+     logger.error('Error', error); // Error hilang
+   }
+
+   // GOOD
+   try {
+     await operation();
+   } catch (error) {
+     logger.error('Error', error);
+     throw new GeneralException('Failed', { originalError: error });
+   }
+   ```
+
+## 📝 Contoh Implementation Pattern
+
+### Controller Pattern
+```typescript
+import { TRequestFunction } from '@knittotextile/knitto-http';
+import {
+  logger,
+  NotFoundException,
+  InvalidParameterException,
+  GeneralException
+} from '@knittotextile/knitto-core-backend';
+
+export const getUserById: TRequestFunction = async (req) => {
+  const { id } = req.params;
+
+  if (!id) {
+    throw new InvalidParameterException('User ID diperlukan', { params: req.params });
+  }
+
+  try {
+    logger.info('Fetching user', { userId: id });
+
+    const user = await User.findById(id);
+    if (!user) {
+      throw new NotFoundException('User tidak ditemukan', { userId: id });
+    }
+
+    logger.info('User found', { userId: id, email: user.email });
+
+    return {
+      message: 'Success',
+      data: user
+    };
+  } catch (error) {
+    if (error instanceof NotFoundException) {
+      throw error;
+    }
+
+    logger.error('Failed to fetch user', error, { userId: id });
+    throw new GeneralException('Gagal mengambil data user', { userId: id });
+  }
+};
+```
+
+### Service Pattern dengan Single Flight
+```typescript
+import { singleFlight, logger, NotFoundException } from '@knittotextile/knitto-core-backend';
+
+export const getProductById = async (id: string) => {
+  return singleFlight(`product-${id}`, async () => {
+    logger.info('Fetching product', { productId: id });
+
+    const product = await db.products.findOne({ id });
+    if (!product) {
+      throw new NotFoundException('Product tidak ditemukan', { productId: id });
+    }
+
+    return product;
+  });
+};
+```
+
+## 🔧 Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `APP_LOG_LEVEL` | `debug` | Level logging (debug, info, warning, error) |
+| `DEBUG_SINGLE_FLIGHT` | `false` | Enable debug untuk single flight |
+
+---
+
+**📚 Detail Lengkap:** Lihat `node_modules/@knittotextile/knitto-core-backend/README.md`
+**🔗 Repository:** https://github.com/knittotextile/knitto-core-backend
+
+---
+
+**Referensi:** https://github.com/knittotextile/knitto-core-backend

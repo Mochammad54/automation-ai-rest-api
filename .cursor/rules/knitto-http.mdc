@@ -1,0 +1,574 @@
+---
+description: Knitto HTTP Library - Best Practices dan Guidelines
+globs:
+  - "**/*.ts"
+  - "**/*.js"
+alwaysApply: true
+---
+
+# @knittotextile/knitto-http
+
+Library HTTP yang powerful untuk membangun aplikasi Express.js dengan fitur auto-routing, validation, logging, dan error handling yang terintegrasi.
+
+## 📖 Dokumentasi Lengkap
+
+**Untuk API reference lengkap, lihat:**
+- README: `node_modules/@knittotextile/knitto-http/README.md`
+- Repository: https://github.com/knittotextile/knitto-http
+
+File ini HANYA berisi best practices dan guidelines penggunaan dalam context boilerplate.
+
+## 📦 Package yang Tersedia
+
+```typescript
+import {
+  ExpressServer,           // Class utama untuk server
+  Router,                  // Express Router
+  requestHandler,          // Wrapper untuk controller
+  requestValidator,        // Validation middleware
+  sendResponse,            // Response utility
+  basicValidationMessage,  // Validation messages
+  TRequestFunction,        // Type untuk controller
+  RouteDefinition,         // Type untuk route
+  HttpStatusCode          // HTTP status codes
+} from '@knittotextile/knitto-http';
+```
+
+## 🎯 Best Practices Penggunaan
+
+### 1. Route File Pattern - WAJIB Konvensi `*.routes.ts`
+
+```typescript
+// ✅ GOOD - File: user.routes.ts
+import { RouteDefinition } from '@knittotextile/knitto-http';
+import * as controller from './user.controller';
+import { requestValidator } from '@knittotextile/knitto-http';
+import { CreateUserValidation } from './user.request';
+
+const routes: RouteDefinition[] = [
+  {
+    method: 'GET',
+    path: '/api/users',
+    handler: [controller.listUsers]
+  },
+  {
+    method: 'POST',
+    path: '/api/users',
+    handler: [
+      requestValidator({ body: CreateUserValidation }),
+      controller.createUser
+    ]
+  },
+  {
+    method: 'GET',
+    path: '/api/users/:id',
+    handler: [controller.getUserById]
+  }
+];
+
+export default routes;
+
+// ❌ BAD - File: user.ts (tidak ikuti konvensi *.routes.ts)
+// ❌ BAD - Export Router (harus export array RouteDefinition[])
+```
+
+### 2. Controller Pattern - WAJIB Gunakan TRequestFunction
+
+```typescript
+// ✅ GOOD - Controller menggunakan TRequestFunction
+import { TRequestFunction } from '@knittotextile/knitto-http';
+import { NotFoundException } from '@knittotextile/knitto-core-backend';
+
+export const getUserById: TRequestFunction = async (req) => {
+  const { id } = req.params;
+
+  const user = await User.findById(id);
+
+  if (!user) {
+    throw new NotFoundException('User tidak ditemukan', { userId: id });
+  }
+
+  return {
+    message: 'User ditemukan',
+    result: user,
+    statusCode: 200  // Optional, default 200
+  };
+};
+
+// ✅ GOOD - Untuk create operation gunakan 201
+export const createUser: TRequestFunction = async (req) => {
+  const data = req.body;
+
+  const user = await User.create(data);
+
+  return {
+    message: 'User berhasil dibuat',
+    result: user,
+    statusCode: 201  // Created
+  };
+};
+
+// ❌ BAD - Manual res.json tanpa requestHandler
+export const badController = async (req, res) => {
+  const user = await User.findById(req.params.id);
+  res.json(user); // Tidak ada error handling, tidak konsisten
+};
+```
+
+### 3. Request Validation - WAJIB Gunakan Valibot
+
+```typescript
+// ✅ GOOD - Request validation file
+// File: user.request.ts
+import { object, string, number, email, minLength, InferOutput } from 'valibot';
+import { basicValidationMessage } from '@knittotextile/knitto-http';
+
+export const CreateUserValidation = object({
+  name: string([
+    minLength(1, basicValidationMessage.required('Nama')),
+    minLength(3, basicValidationMessage.minLength('Nama', 3))
+  ]),
+  email: string([
+    minLength(1, basicValidationMessage.required('Email')),
+    email(basicValidationMessage.email('Email'))
+  ]),
+  age: number([
+    minLength(1, basicValidationMessage.required('Umur'))
+  ])
+});
+
+export type TCreateUserValidation = InferOutput<typeof CreateUserValidation>;
+
+// Gunakan di routes
+import { requestValidator } from '@knittotextile/knitto-http';
+
+const routes: RouteDefinition[] = [
+  {
+    method: 'POST',
+    path: '/api/users',
+    handler: [
+      requestValidator({ body: CreateUserValidation }),  // Validasi body
+      controller.createUser
+    ]
+  },
+  {
+    method: 'GET',
+    path: '/api/users',
+    handler: [
+      requestValidator({ query: QueryValidation }),      // Validasi query
+      controller.listUsers
+    ]
+  }
+];
+
+// ❌ BAD - Manual validation di controller
+export const badController: TRequestFunction = async (req) => {
+  if (!req.body.name) {
+    throw new Error('Name required'); // Tidak konsisten
+  }
+  // ...
+};
+```
+
+### 4. Response Format - Selalu Konsisten
+
+```typescript
+// ✅ GOOD - Return format konsisten
+export const getUsers: TRequestFunction = async (req) => {
+  const users = await User.findAll();
+
+  return {
+    message: 'Users retrieved successfully',
+    result: users,
+    statusCode: 200
+  };
+};
+
+// ✅ GOOD - Dengan pagination
+export const getUsersPaginated: TRequestFunction = async (req) => {
+  const { page, limit } = req.query;
+  const result = await User.paginate(page, limit);
+
+  return {
+    message: 'Success',
+    result: {
+      data: result.data,
+      paginate: result.paginate
+    }
+  };
+};
+
+// ❌ BAD - Inconsistent response
+export const badController: TRequestFunction = async (req) => {
+  return { data: users }; // Tidak ada message, tidak ada result wrapper
+};
+```
+
+### 5. Middleware Chain - Urutan yang Benar
+
+```typescript
+// ✅ GOOD - Urutan: Validator → Auth → Business Logic
+const routes: RouteDefinition[] = [
+  {
+    method: 'POST',
+    path: '/api/admin/users',
+    handler: [
+      requestValidator({ body: CreateUserValidation }),  // 1. Validate first
+      authMiddleware,                                    // 2. Then authenticate
+      adminMiddleware,                                   // 3. Then authorize
+      controller.createUser                              // 4. Finally business logic
+    ]
+  }
+];
+
+// ❌ BAD - Validator setelah business logic
+const badRoutes = [
+  {
+    handler: [
+      controller.createUser,                            // ❌ Business logic dulu
+      requestValidator({ body: CreateUserValidation }) // ❌ Validasi terakhir
+    ]
+  }
+];
+```
+
+### 6. Error Handling - Gunakan Exception Classes
+
+```typescript
+// ✅ GOOD - Gunakan exception classes yang tepat
+import {
+  NotFoundException,
+  NotAuthorizationException,
+  InvalidParameterException,
+  GeneralException
+} from '@knittotextile/knitto-core-backend';
+
+export const getUserById: TRequestFunction = async (req) => {
+  const { id } = req.params;
+
+  if (!id) {
+    throw new InvalidParameterException('User ID diperlukan', { params: req.params });
+  }
+
+  const user = await User.findById(id);
+
+  if (!user) {
+    throw new NotFoundException('User tidak ditemukan', { userId: id });
+  }
+
+  if (!req.user?.isAdmin) {
+    throw new NotAuthorizationException('Akses ditolak', {
+      userId: req.user?.id,
+      requiredRole: 'admin'
+    });
+  }
+
+  return {
+    message: 'Success',
+    result: user
+  };
+};
+
+// ❌ BAD - Generic error
+throw new Error('User not found'); // Tidak ada status code mapping
+```
+
+### 7. basicValidationMessage - Gunakan untuk Bahasa Indonesia
+
+```typescript
+// ✅ GOOD - Validation messages dalam Bahasa Indonesia
+import { basicValidationMessage } from '@knittotextile/knitto-http';
+import { string, minLength, maxLength, number, email } from 'valibot';
+
+const UserSchema = object({
+  name: string([
+    minLength(1, basicValidationMessage.required('Nama')),
+    minLength(3, basicValidationMessage.minLength('Nama', 3)),
+    maxLength(100, basicValidationMessage.maxLength('Nama', 100))
+  ]),
+  email: string([
+    minLength(1, basicValidationMessage.required('Email')),
+    email(basicValidationMessage.email('Email'))
+  ]),
+  age: number([
+    minLength(1, basicValidationMessage.required('Umur')),
+    minValue(17, basicValidationMessage.minValue('Umur', 17)),
+    maxValue(100, basicValidationMessage.maxValue('Umur', 100))
+  ])
+});
+
+// ❌ BAD - Hardcoded English messages
+const BadSchema = object({
+  name: string('Name is required'), // Tidak konsisten
+  email: string('Invalid email')
+});
+```
+
+## 🚫 Yang HARUS Dihindari
+
+### 1. ❌ Jangan Export Router Langsung
+
+```typescript
+// BAD - Export Router instance
+import { Router } from '@knittotextile/knitto-http';
+const router = Router();
+router.get('/users', ...);
+export default router; // ❌
+
+// GOOD - Export RouteDefinition array
+const routes: RouteDefinition[] = [
+  { method: 'GET', path: '/api/users', handler: [...] }
+];
+export default routes; // ✅
+```
+
+### 2. ❌ Jangan Manual Response
+
+```typescript
+// BAD - Manual res.json()
+export const badController = async (req, res) => {
+  const data = await getData();
+  res.json({ data }); // ❌ Tidak ada error handling
+};
+
+// GOOD - Return dari TRequestFunction
+export const goodController: TRequestFunction = async (req) => {
+  const data = await getData();
+  return { message: 'Success', result: data }; // ✅
+};
+```
+
+### 3. ❌ Jangan Manual Validation di Controller
+
+```typescript
+// BAD - Manual validation
+export const badController: TRequestFunction = async (req) => {
+  if (!req.body.name) throw new Error('Name required'); // ❌
+  if (!req.body.email) throw new Error('Email required'); // ❌
+  // ...
+};
+
+// GOOD - Gunakan requestValidator
+const routes: RouteDefinition[] = [{
+  handler: [
+    requestValidator({ body: CreateUserValidation }), // ✅
+    controller.createUser
+  ]
+}];
+```
+
+### 4. ❌ Jangan Skip Type untuk Request
+
+```typescript
+// BAD - Tidak ada type
+export const badController: TRequestFunction = async (req) => {
+  const data = req.body; // any type ❌
+  await createUser(data);
+};
+
+// GOOD - Gunakan type dari validation
+import { TCreateUserValidation } from './user.request';
+
+export const goodController: TRequestFunction = async (req) => {
+  const data = req.body as TCreateUserValidation; // ✅ Type-safe
+  await createUser(data);
+};
+```
+
+## 📝 Contoh Implementation Pattern
+
+### Complete Feature Example
+
+```typescript
+// 1. user.request.ts - Validation
+import { object, string, number, email, minLength, InferOutput } from 'valibot';
+import { basicValidationMessage } from '@knittotextile/knitto-http';
+
+export const CreateUserValidation = object({
+  name: string([
+    minLength(1, basicValidationMessage.required('Nama')),
+    minLength(3, basicValidationMessage.minLength('Nama', 3))
+  ]),
+  email: string([
+    minLength(1, basicValidationMessage.required('Email')),
+    email(basicValidationMessage.email('Email'))
+  ]),
+  age: number()
+});
+
+export type TCreateUserValidation = InferOutput<typeof CreateUserValidation>;
+
+// 2. user.controller.ts - Controllers
+import { TRequestFunction } from '@knittotextile/knitto-http';
+import { NotFoundException, InvalidParameterException } from '@knittotextile/knitto-core-backend';
+import { TCreateUserValidation } from './user.request';
+
+export const listUsers: TRequestFunction = async (req) => {
+  const users = await User.findAll();
+
+  return {
+    message: 'Users retrieved successfully',
+    result: users
+  };
+};
+
+export const getUserById: TRequestFunction = async (req) => {
+  const { id } = req.params;
+
+  if (!id) {
+    throw new InvalidParameterException('User ID diperlukan');
+  }
+
+  const user = await User.findById(id);
+
+  if (!user) {
+    throw new NotFoundException('User tidak ditemukan', { userId: id });
+  }
+
+  return {
+    message: 'User ditemukan',
+    result: user
+  };
+};
+
+export const createUser: TRequestFunction = async (req) => {
+  const data = req.body as TCreateUserValidation;
+
+  const user = await User.create(data);
+
+  return {
+    message: 'User berhasil dibuat',
+    result: user,
+    statusCode: 201
+  };
+};
+
+// 3. user.routes.ts - Routes
+import { RouteDefinition } from '@knittotextile/knitto-http';
+import * as controller from './user.controller';
+import { requestValidator } from '@knittotextile/knitto-http';
+import { CreateUserValidation } from './user.request';
+
+const routes: RouteDefinition[] = [
+  {
+    method: 'GET',
+    path: '/api/users',
+    handler: [controller.listUsers]
+  },
+  {
+    method: 'GET',
+    path: '/api/users/:id',
+    handler: [controller.getUserById]
+  },
+  {
+    method: 'POST',
+    path: '/api/users',
+    handler: [
+      requestValidator({ body: CreateUserValidation }),
+      controller.createUser
+    ]
+  }
+];
+
+export default routes;
+```
+
+### Server Setup Pattern
+
+```typescript
+// src/app/http/index.ts
+import { ExpressServer } from '@knittotextile/knitto-http';
+
+const server = new ExpressServer({
+  port: process.env.PORT || '3000',
+  routerPath: {
+    basePath: './src/app/http',
+    exceptDir: ['middlewares', 'index.ts']
+  },
+  payloadLimit: '50mb',
+  requestTimeout: 60000,
+  corsOpts: {
+    origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'],
+    credentials: true
+  }
+});
+
+// Global middlewares
+server.pushGlobalMiddleware(loggerMiddleware);
+server.pushGlobalMiddleware(authMiddleware);
+
+server.start();
+```
+
+## 🎨 Pattern untuk Use Cases Umum
+
+### 1. Pagination
+
+```typescript
+export const listUsers: TRequestFunction = async (req) => {
+  const { page = 1, limit = 10 } = req.query;
+
+  const result = await mysqlConnection.basicPaginate(
+    'SELECT * FROM users',
+    [],
+    Number(page),
+    Number(limit)
+  );
+
+  return {
+    message: 'Success',
+    result: {
+      data: result.data,
+      paginate: result.paginate
+    }
+  };
+};
+```
+
+### 2. File Upload
+
+```typescript
+export const uploadFile: TRequestFunction = async (req) => {
+  if (!req.file) {
+    throw new InvalidParameterException('File diperlukan');
+  }
+
+  const fileUrl = await saveFile(req.file);
+
+  return {
+    message: 'File berhasil diupload',
+    result: { url: fileUrl },
+    statusCode: 201
+  };
+};
+```
+
+### 3. Async Processing
+
+```typescript
+export const processReport: TRequestFunction = async (req) => {
+  const { reportId } = req.body;
+
+  // Trigger async processing
+  processReportAsync(reportId);
+
+  return {
+    message: 'Report processing started',
+    result: { reportId, status: 'processing' },
+    statusCode: 202  // Accepted
+  };
+};
+```
+
+## 🔧 Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `3000` | Server port |
+| `NODE_ENV` | `development` | Environment mode |
+| `ALLOWED_ORIGINS` | - | CORS allowed origins (comma-separated) |
+
+---
+
+**📚 Detail Lengkap:** Lihat `node_modules/@knittotextile/knitto-http/README.md`
+**🔗 Repository:** https://github.com/knittotextile/knitto-http

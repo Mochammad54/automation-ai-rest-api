@@ -1,96 +1,638 @@
 ---
-description: 
-globs: 
+description: Knitto Backend Boilerplate - Aturan development untuk TypeScript REST API
+globs:
+  - "**/*.ts"
+  - "**/*.js"
 alwaysApply: true
 ---
 
-# Knitto Backend Boilerplate Typescript
+# Knitto Backend Boilerplate - Cursor Rules
 
-## Struktur Project
-Boilerplate ini menggunakan struktur sebagai berikut:
+Anda adalah AI assistant yang membantu development menggunakan Knitto Backend Boilerplate TypeScript. Ikuti aturan berikut dengan ketat.
+
+## 🎯 Prinsip Utama
+
+1. **Selalu ikuti struktur dan konvensi boilerplate ini**
+2. **Gunakan bahasa Indonesia untuk komunikasi**
+3. **Prioritaskan clean code dan maintainability**
+4. **Ikuti domain-driven design pattern**
+
+## 📁 Struktur Project
+
+### Organisasi Folder HTTP
 ```
-/ root directory
-├─ database         # digunakan untuk migration database
-├─ src              # source program
-│  ├─ app           # folder jenis aplikasi yang dibuat
-│  │  ├─ background # aplikasi yang bersifat background (timer, scheduler, emitter, dll)
-│  │  ├─ http       # aplikasi http (rest-api)
-│  │  │  ├─ [nama-path-http]
-│  │  │  │  └─ namaController
-│  │  │  │  ├─ [namaController].controller.ts
-│  │  │  │  ├─ [namaController].request.ts
-│  │  │  │  ├─ [namaController].routes.ts
-│  │  │  │  └─ [namaController].spec.ts
-│  │  │  ├─ index.ts # file konfigurasi server http
-│  │  │  └─ middlewares
-│  │  │     └─ namaMiddleware.ts
-│  │  ├─ messageBroker  # aplikasi penghubung ke message broker
-│  │  │  ├─ index.ts    # konfigurasi aplikasi message broker
-│  │  │  ├─ publishers  # publisher
-│  │  │  └─ subscribers # subscribers
-│  │  └─ ws             # aplikasi web socket
-│  ├─ index.ts          # starting point aplikasi
-│  ├─ libs              # source code pendukung aplikasi
-│  │  ├─ config         # configurasi dan constans
-│  │  ├─ helpers        # function-function general seperti stringFormatter, dateFormatter dll
-│  │  └─ types          # general types (semua file disini gunakan format .d.ts)
-│  ├─ shared            # kumpulan kode logic aplikasi reusable
-│  ├─ repositories      # layer akses data 
-├─ storage              # tempat penyimpanan file-file
-│  └─ static            # file yang tidak akan berubah secara dinamis
-│     ├─ private        # file yang hanya bisa diakses oleh aplikasi
-│     └─ public         # file yang bisa diakses tanpa melalui aplikasi
-└─ tests                # test file
+src/app/http/
+├─ [nama-domain]/           # Domain atau modul fitur
+│  └─ [nama-fitur]/         # Fitur spesifik
+│     ├─ [nama-fitur].controller.ts
+│     ├─ [nama-fitur].service.ts    # Optional
+│     ├─ [nama-fitur].repo.ts       # Optional
+│     ├─ [nama-fitur].request.ts
+│     ├─ [nama-fitur].routes.ts
+│     ├─ [nama-fitur].spec.ts
+│     └─ services/                  # Optional, untuk sub-services
 ```
 
-## Package Utama yang Digunakan
-1. **Core Knitto Packages**:
-   - `@knittotextile/knitto-core-backend`: Core framework backend Knitto
-   - `@knittotextile/knitto-http`: HTTP library
-   - `@knittotextile/knitto-mysql`: MySQL library
-   - `@knittotextile/knitto-rabbitmq`: RabbitMQ library
+### Layer Responsibilities
 
-2. **Framework & Utilities**:
-   - `express-jsdoc-swagger`: Dokumentasi API
-   - `jsonwebtoken`: JWT authentication
-   - `bcryptjs`: Password hashing
-   - `dotenv`: Environment variables
-   - `valibot`: Validasi data
-   - `moment`: Manipulasi tanggal dan waktu
-   - `lodash`: Utility functions
-   - `socket.io`: Websocket
+**Controller** (`*.controller.ts`)
+- HANYA handle HTTP request/response
+- Validasi input via request validator
+- Call service/repo untuk business logic
+- Format response ke client
+- TIDAK boleh ada business logic kompleks di sini
 
-3. **Development Tools**:
-   - `typescript`: Type system
-   - `tsx`: TS executor
-   - `jest`: Testing
-   - `eslint`: Linter
-   - `husky`: Git hooks
-   - `module-alias`: Path aliases
+**Service** (`*.service.ts`) - OPTIONAL
+- Business logic dan orchestration
+- Koordinasi multiple repositories
+- HANYA buat jika logic kompleks
+- JANGAN buat untuk simple CRUD
 
-## Module Alias
-Project menggunakan module alias untuk memudahkan import:
-- `@`: ./src/
-- `@http`: ./src/app/http/
-- `@httpController`: ./src/app/http/controller/
-- `@repositories`: ./src/repositories/
-- `@libs`: ./src/libs/
-- `@services`: ./src/services/
+**Repository** (`*.repo.ts`) - OPTIONAL
+- Data access layer untuk mutasi data
+- HANYA untuk query yang MENGUBAH data (INSERT, UPDATE, DELETE)
+- Query SELECT yang reusable cukup di service saja
+- Satu repo mencerminkan proses mutasi data dalam satu domain, BUKAN satu tabel
+- Bisa berisi operasi ke multiple tables dalam satu proses bisnis
+- WAJIB extend dari BaseRepository
+- Class-based pattern, bukan instance
+- Gunakan `this.getConnection()` untuk akses database
+- Constructor menerima optional connection untuk transaction support
 
-## Fitur Boilerplate
-1. HTTP Server (REST API)
-2. Background tasks (daemon, scheduler)
-3. Message Broker integration
-4. WebSocket support
-5. MySQL database connection
-6. Swagger API documentation
+**Request** (`*.request.ts`)
+- Schema validasi menggunakan Valibot
+- Type definitions untuk request body/params/query
+- Export validation schema dan types
 
-## Development Guidelines
-1. Penamaan file dan folder menggunakan `camelCase`
-2. Menggunakan conventional commits
-3. Node.js v20.11.1
-4. PNPM sebagai package manager
-5. Flow Git untuk development fitur dan bugfix
+**Routes** (`*.routes.ts`)
+- Definisi endpoints
+- HTTP methods
+- Middleware per route
+- Export array of route objects
 
-## Testing
-Testing menggunakan Jest. Test file ditempatkan di direktori `tests/` atau bersama dengan file yang diuji dengan nama `.spec.ts`.
+### Shared vs Libs
+
+**src/shared/** - Business logic reusable
+- Logic yang dipakai di multiple domains
+- Business logic yang tidak terikat endpoint
+- Contoh: validasi-scan, user-state, stok-chemical
+
+**src/libs/helpers/** - Utility functions
+- Function general tanpa business logic
+- Contoh: formatDate, randomString, delay
+
+**src/libs/config/** - Konfigurasi aplikasi
+- mysqlConnection, errorMessage, guestPathHttp
+
+**src/libs/middlewares/** - Global middlewares
+- authorization, basicPaginate, idempotency
+
+**src/libs/types/** - Global type definitions
+- Format: `.d.ts`
+- Entities, express extensions, dll
+
+## 🔤 Konvensi Penamaan
+
+### File & Folder
+- **SELALU** gunakan `kebab-case`
+- ✅ `cari-permintaan-chemical/`
+- ✅ `pallet-mover.controller.ts`
+- ❌ `CariPermintaanChemical/`
+- ❌ `palletMover.controller.ts`
+
+### Pattern Penamaan File
+```
+[nama-fitur].controller.ts
+[nama-fitur].service.ts
+[nama-fitur].repo.ts
+[nama-fitur].request.ts
+[nama-fitur].routes.ts
+[nama-fitur].spec.ts
+```
+
+### Database Migration Files
+**Product Backlog**: `PB-x.x.x.sql`
+- Contoh: `PB-1.2.3.sql`
+
+**Production Issue**: `[timestamp].sql`
+- Format: `YYYYMMDDHHmmss.sql`
+- Contoh: `20231015143000.sql`
+
+## 📝 Template Kode
+
+### Controller Template
+```typescript
+import { TRequestFunction } from '@knittotextile/knitto-http';
+import { TNamaValidation } from './[nama-fitur].request';
+import mysqlConnection from '@/libs/config/mysqlConnection';
+
+// Simple - Query SELECT langsung tanpa repo
+export const listData: TRequestFunction = async (req) => {
+  const result = await mysqlConnection.raw<any[]>(
+    'SELECT * FROM table_name WHERE status = ?',
+    ['active']
+  );
+
+  return {
+    message: 'Success',
+    data: result
+  };
+};
+
+// Dengan Repository untuk write operations
+export const createData: TRequestFunction = async (req) => {
+  const data = req.body as TNamaValidation;
+
+  // Instantiate repository untuk INSERT/UPDATE/DELETE
+  const namaRepo = new NamaRepo();
+  await namaRepo.insertData(data);
+
+  return {
+    message: 'Data berhasil dibuat'
+  };
+};
+
+// Dengan Service (untuk logic kompleks)
+export const processData: TRequestFunction = async (req) => {
+  const data = req.body as TNamaValidation;
+
+  // Call service (service handle SELECT + write operations)
+  const result = await namaService.process(data);
+
+  return {
+    message: 'Success',
+    data: result
+  };
+};
+```
+
+### Request Validation Template
+```typescript
+import { object, string, number, InferOutput } from 'valibot';
+
+export const NamaValidation = object({
+  field1: string(),
+  field2: number(),
+});
+
+export type TNamaValidation = InferOutput<typeof NamaValidation>;
+```
+
+### Routes Template
+```typescript
+import { RouteDefinition } from '@knittotextile/knitto-http';
+import * as controller from './[nama-fitur].controller';
+import { requestValidator } from '@knittotextile/knitto-http';
+import { NamaValidation } from './[nama-fitur].request';
+
+const routes: RouteDefinition[] = [
+  {
+    method: 'GET',
+    path: '/api/[path]',
+    handler: [controller.namaFunction]
+  },
+  {
+    method: 'POST',
+    path: '/api/[path]',
+    handler: [
+      requestValidator({ body: NamaValidation }),
+      controller.namaFunction
+    ]
+  }
+];
+
+export default routes;
+```
+
+### Service Template (Optional)
+```typescript
+import mysqlConnection from '@/libs/config/mysqlConnection';
+import NamaRepo from './nama.repo';
+import OtherRepo from '@/shared/other/other.repo';
+
+export const processData = async (data: any) => {
+  // Query SELECT langsung di service (tanpa repo)
+  const [dataFromDb] = await mysqlConnection.raw<any[]>(
+    'SELECT * FROM table_name WHERE id = ?',
+    [data.id]
+  );
+
+  // Business logic
+  const processed = {
+    ...dataFromDb,
+    calculated: dataFromDb.value * 2
+  };
+
+  // Write operations menggunakan repository
+  const namaRepo = new NamaRepo();
+  await namaRepo.updateData(data.id, processed);
+
+  return processed;
+};
+
+// Dengan Transaction Support
+export const processDataWithTransaction = async (data: any, conn: any) => {
+  // SELECT queries dengan connection
+  const [checkData] = await conn.raw<any[]>(
+    'SELECT * FROM table_name WHERE id = ?',
+    [data.id]
+  );
+
+  // Write operations dengan repository + transaction
+  const namaRepo = new NamaRepo(conn);
+  const otherRepo = new OtherRepo(conn);
+
+  await namaRepo.insertData(data);
+  await otherRepo.updateData(data);
+
+  return data;
+};
+```
+
+### Repository Template (Optional)
+```typescript
+import BaseRepository from '@/libs/BaseRepository';
+import { MySqlResultSetHeader } from '@knittotextile/knitto-mysql/dist/libs/MySqlConnector';
+
+// Repository mencerminkan proses mutasi data dalam satu domain
+// BUKAN per-tabel, tapi per-proses bisnis yang bisa melibatkan multiple tables
+export default class CariPermintaanChemicalRepo extends BaseRepository {
+  // Contoh: Proses insert cari permintaan (bisa ke multiple tables)
+  async insertCariPermintaanChemical(data: {
+    no_permintaan: string;
+    id_detail_permintaan: number;
+    no_lot: string;
+    no_kemasan: string;
+    id_pallet_permintaan: number;
+    user_scan: string;
+  }) {
+    const conn = this.getConnection();
+    const doInsert = await conn.raw<MySqlResultSetHeader>(
+      `INSERT INTO opr_cari_permintaan_chemical
+        (no_permintaan, id_detail_permintaan, no_lot, no_kemasan,
+         id_pallet_permintaan, user_scan, tanggal_scan)
+        VALUES (?, ?, ?, ?, ?, ?, NOW())`,
+      [
+        data.no_permintaan,
+        data.id_detail_permintaan,
+        data.no_lot,
+        data.no_kemasan,
+        data.id_pallet_permintaan,
+        data.user_scan
+      ]
+    );
+    return doInsert;
+  }
+
+  // Contoh: Proses update progres (update multiple tables)
+  async updateProgresDetailPermintaan(no_permintaan: string) {
+    const conn = this.getConnection();
+
+    // Update ke table detail_permintaan
+    await conn.raw<MySqlResultSetHeader>(
+      `UPDATE opr_detail_permintaan_chemical
+        SET progres = 'SUDAH SCAN'
+        WHERE no_permintaan = ? AND qty_terpenuhi >= qty_permintaan`,
+      [no_permintaan]
+    );
+
+    // Update ke table permintaan
+    await conn.raw<MySqlResultSetHeader>(
+      `UPDATE opr_permintaan_chemical
+        SET progres = 'SELESAI PENCARIAN'
+        WHERE no_permintaan = ?`,
+      [no_permintaan]
+    );
+  }
+
+  // Contoh: Proses delete dengan cleanup related data
+  async deleteCariPermintaan(id: number) {
+    const conn = this.getConnection();
+
+    // Delete dari multiple related tables
+    await conn.raw<MySqlResultSetHeader>(
+      'DELETE FROM opr_detail_cari_permintaan WHERE id_cari_permintaan = ?',
+      [id]
+    );
+
+    await conn.raw<MySqlResultSetHeader>(
+      'DELETE FROM opr_cari_permintaan_chemical WHERE id_cari_permintaan = ?',
+      [id]
+    );
+  }
+}
+```
+
+**Cara Menggunakan Repository:**
+```typescript
+// Di Controller atau Service - untuk WRITE operations
+import CariPermintaanChemicalRepo from './cari-permintaan-chemical.repo';
+import StokChemicalRepo from '@/shared/stok-chemical/stok-chemical.repo';
+import mysqlConnection from '@/libs/config/mysqlConnection';
+
+// 1. Simple - Tanpa Transaction
+const cariRepo = new CariPermintaanChemicalRepo();
+await cariRepo.insertCariPermintaanChemical(data);
+await cariRepo.updateProgresDetailPermintaan(no_permintaan);
+
+// 2. Dengan Transaction - Multiple Repositories
+export const processScanPallet = async (data: any) => {
+  const conn = mysqlConnection;
+
+  try {
+    // Start transaction
+    await conn.raw('START TRANSACTION');
+
+    // Instantiate repositories dengan connection yang sama
+    const cariRepo = new CariPermintaanChemicalRepo(conn);
+    const stokRepo = new StokChemicalRepo(conn);
+
+    // Lock stok
+    await stokRepo.lockStokChemical(data.id_stok_chemical);
+
+    // Insert data cari permintaan
+    await cariRepo.insertCariPermintaanChemical({
+      no_permintaan: data.no_permintaan,
+      id_detail_permintaan: data.id_detail_permintaan,
+      no_lot: data.no_lot,
+      no_kemasan: data.no_kemasan,
+      id_pallet_permintaan: data.id_pallet_permintaan,
+      user_scan: data.user_scan
+    });
+
+    // Update progres
+    await cariRepo.updateProgresDetailPermintaan(data.no_permintaan);
+
+    // Unlock stok
+    await stokRepo.unlockStokChemical(
+      data.id_stok_chemical,
+      data.no_pallet_tujuan
+    );
+
+    // Commit transaction
+    await conn.raw('COMMIT');
+
+    return { success: true };
+  } catch (error) {
+    // Rollback jika ada error
+    await conn.raw('ROLLBACK');
+    throw error;
+  }
+};
+
+// 3. Untuk SELECT queries, langsung tanpa repo
+const result = await mysqlConnection.raw<any[]>(
+  'SELECT * FROM opr_cari_permintaan_chemical WHERE no_permintaan = ?',
+  [no_permintaan]
+);
+```
+
+## 🎯 Decision Guide
+
+### Kapan Buat Service?
+✅ BUAT jika:
+- Business logic kompleks
+- Perlu koordinasi multiple repos
+- Logic dipakai di multiple controllers
+- Ada orchestration yang rumit
+
+❌ JANGAN buat jika:
+- Logic sederhana
+- Hanya simple CRUD
+- Controller bisa handle langsung
+
+### Kapan Buat Repository?
+✅ BUAT jika:
+- Query yang MENGUBAH data (INSERT, UPDATE, DELETE)
+- Proses mutasi data dalam satu domain/proses bisnis
+- Query yang reusable untuk mutasi data
+- Perlu transaction management untuk write operations
+- Abstraksi untuk operasi database yang kompleks
+- Operasi melibatkan multiple tables dalam satu proses
+
+❌ JANGAN buat jika:
+- Hanya query SELECT (taruh di service)
+- Query SELECT yang reusable (tetap di service)
+- Query sederhana yang hanya dipakai 1x
+- Simple read operations
+
+**Catatan Penting:**
+- Repository BUKAN per-tabel, tapi per-domain/proses bisnis
+- Satu repository bisa berisi operasi ke multiple tables
+- Fokus pada proses mutasi data, bukan struktur tabel
+
+### Kapan Pakai Shared?
+✅ PAKAI shared/ jika:
+- Logic digunakan di multiple domains
+- Business logic yang tidak terikat endpoint
+- Proses bisnis yang bersifat umum
+
+✅ PAKAI libs/helpers/ jika:
+- Utility function general
+- Tidak ada business logic
+- Format, parse, transform data
+
+## 📦 Package & Import
+
+### Core Packages
+```typescript
+// HTTP
+import { TRequestFunction, RouteDefinition, requestValidator } from '@knittotextile/knitto-http';
+
+// Core
+import { GeneralException, InvalidParameterException } from '@knittotextile/knitto-core-backend';
+
+// Validation
+import { object, string, number, InferOutput } from 'valibot';
+
+// Repository
+import BaseRepository from '@/libs/BaseRepository';
+import { MySqlResultSetHeader } from '@knittotextile/knitto-mysql/dist/libs/MySqlConnector';
+```
+
+### Module Alias
+```typescript
+// ✅ SELALU gunakan alias
+import mysqlConnection from '@/libs/config/mysqlConnection';
+import { formatDate } from '@/libs/helpers/formatDate';
+
+// ❌ JANGAN gunakan relative path panjang
+import mysqlConnection from '../../../libs/config/mysqlConnection';
+```
+
+### Available Aliases
+- `@` → `./src/`
+- `@http` → `./src/app/http/`
+- `@libs` → `./src/libs/`
+
+## 🚫 Aturan Ketat
+
+### DILARANG:
+1. ❌ Membuat helper di shared/ (gunakan libs/helpers/)
+2. ❌ Membuat business logic di controller
+3. ❌ Menggunakan camelCase/PascalCase untuk file/folder
+4. ❌ Membuat service untuk simple CRUD
+5. ❌ Membuat repo untuk query SELECT (taruh di service)
+6. ❌ Membuat repo jika query hanya dipakai 1x
+7. ❌ Membuat repository per-tabel (harus per-domain/proses bisnis)
+8. ❌ Import dengan relative path panjang
+9. ❌ Membuat file tanpa extension yang jelas
+10. ❌ Keluar dari struktur yang sudah ditentukan
+11. ❌ Membuat folder controllers/, services/, repositories/ terpisah
+12. ❌ Menggunakan CTE (Common Table Expressions) dalam query
+13. ❌ Menggunakan ROW_NUMBER() dalam query SQL
+14. ❌ Membuat operasi git yang destructive tanpa konfirmasi
+
+### WAJIB:
+1. ✅ Gunakan kebab-case untuk semua file/folder
+2. ✅ Ikuti domain-driven structure
+3. ✅ Validasi input menggunakan Valibot
+4. ✅ Gunakan module alias
+5. ✅ Pisahkan concerns (controller, service, repo)
+6. ✅ Query SELECT langsung di controller/service (tanpa repo)
+7. ✅ Repository HANYA untuk INSERT, UPDATE, DELETE
+8. ✅ Buat file request.ts untuk setiap fitur yang butuh validasi
+9. ✅ Export routes sebagai array
+10. ✅ Gunakan TypeScript dengan strict mode
+11. ✅ Buat spec.ts untuk testing
+12. ✅ Follow konvensi penamaan database migration
+
+## 🔍 Workflow Pembuatan Fitur Baru
+
+### 1. Tentukan Kompleksitas
+- **Simple**: Controller + Routes + Request
+- **Medium**: + Service (jika butuh business logic)
+- **Complex**: + Repository (jika butuh data access layer)
+- **Very Complex**: + Sub-services folder
+
+### 2. Struktur File
+```bash
+# Simple Feature
+[nama-fitur]/
+├─ [nama-fitur].controller.ts
+├─ [nama-fitur].request.ts
+└─ [nama-fitur].routes.ts
+
+# Medium Feature
+[nama-fitur]/
+├─ [nama-fitur].controller.ts
+├─ [nama-fitur].service.ts
+├─ [nama-fitur].request.ts
+└─ [nama-fitur].routes.ts
+
+# Complex Feature
+[nama-fitur]/
+├─ [nama-fitur].controller.ts
+├─ [nama-fitur].service.ts
+├─ [nama-fitur].repo.ts
+├─ [nama-fitur].request.ts
+└─ [nama-fitur].routes.ts
+
+# Very Complex Feature
+[nama-fitur]/
+├─ [nama-fitur].controller.ts
+├─ [nama-fitur].repo.ts
+├─ [nama-fitur].request.ts
+├─ [nama-fitur].routes.ts
+└─ services/
+   ├─ service-1.service.ts
+   └─ service-2.service.ts
+```
+
+### 3. Implementasi Step
+1. Buat folder dengan kebab-case
+2. Buat request.ts dengan validation schema
+3. Buat controller.ts dengan handler functions
+4. Buat routes.ts dengan route definitions
+5. (Optional) Buat service.ts jika butuh business logic
+6. (Optional) Buat repo.ts jika butuh data access
+7. Buat spec.ts untuk testing
+8. Register routes di http/index.ts
+
+## 🌐 Domain Organization
+
+### Kelompokkan by Business Domain, BUKAN Technical Layer
+
+✅ **GOOD - Domain-driven**
+```
+pemartaian-chemical/
+├─ pemartaian-pallet-kosong/
+├─ penyimpanan-kontainer/
+└─ penyimpanan-pallet-ke-area-mesin/
+```
+
+❌ **BAD - Technical-driven**
+```
+controllers/
+services/
+repositories/
+```
+
+## 🛠️ Error Handling
+
+```typescript
+import { GeneralException, InvalidParameterException } from '@knittotextile/knitto-core-backend';
+
+// Untuk error validasi parameter
+throw new InvalidParameterException('Pesan error');
+
+// Untuk error general
+throw new GeneralException('Pesan error');
+```
+
+## 📚 Code Style
+
+- Gunakan `async/await` untuk asynchronous code
+- Gunakan arrow functions untuk exports
+- Gunakan TypeScript interfaces/types
+- Comment hanya jika diperlukan untuk logic kompleks
+- Gunakan meaningful variable names
+- Keep functions small and focused
+
+## 🎨 Best Practices
+
+1. **Single Responsibility**: Setiap file/function punya 1 tanggung jawab
+2. **DRY**: Jangan repeat code, buat shared/helper
+3. **Consistent Naming**: Ikuti konvensi yang ada
+4. **Type Safety**: Selalu define types/interfaces
+5. **Error Handling**: Always handle errors properly
+6. **Testing**: Buat test untuk setiap fitur
+7. **Documentation**: Comment untuk logic yang kompleks
+8. **Security**: Validasi semua input dari user
+9. **Performance**: Optimize queries dan avoid N+1 problems
+10. **Maintainability**: Code harus mudah dibaca dan dimodifikasi
+11. **Repository Pattern**:
+    - Repository HANYA untuk write operations (INSERT, UPDATE, DELETE)
+    - Query SELECT langsung di controller/service tanpa repository
+    - Repository mencerminkan proses mutasi data dalam domain, BUKAN per-tabel
+    - Satu repo bisa berisi operasi ke multiple tables dalam satu proses bisnis
+    - WAJIB extends BaseRepository
+    - Export class, BUKAN instance
+    - Gunakan `this.getConnection()` untuk akses database
+    - Constructor support optional connection untuk transaction
+
+## 📖 Referensi
+
+Jika ragu atau butuh contoh implementasi, lihat:
+- Repository: https://github.com/knittotextile/kat-rest-mobile-operations
+- Dokumentasi: Struktur Project.md
+
+## ⚡ Quick Commands
+
+```bash
+# Development
+pnpm dev
+
+# Build
+pnpm build
+
+# Test
+pnpm test
+
+# Lint
+pnpm lint
+```
+
+---
+
+**INGAT**: Selalu tanyakan jika ada yang tidak jelas. Better ask than implement wrong pattern!

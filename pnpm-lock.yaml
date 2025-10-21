@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@knittotextile/knitto-core-backend':
-        specifier: ~0.1.7
-        version: 0.1.7
+        specifier: ~0.1.8
+        version: 0.1.8
       '@knittotextile/knitto-http':
-        specifier: ~0.1.10
-        version: 0.1.10(typescript@5.5.4)
-      '@knittotextile/knitto-mysql':
         specifier: ~0.1.11
-        version: 0.1.11
+        version: 0.1.11(typescript@5.5.4)
+      '@knittotextile/knitto-mysql':
+        specifier: ~0.1.12
+        version: 0.1.12
       '@knittotextile/knitto-rabbitmq':
         specifier: ^1.0.0
         version: 1.0.0
@@ -540,16 +540,16 @@ packages:
   '@jridgewell/trace-mapping@0.3.20':
     resolution: {integrity: sha512-R8LcPeWZol2zR8mmH3JeKQ6QRCFb7XgUhV9ZlGhHLGyg4wpPiPZNQOOWhFZhxKw8u//yTbNGI42Bx/3paXEQ+Q==}
 
-  '@knittotextile/knitto-core-backend@0.1.7':
-    resolution: {integrity: sha512-dj6w+GOAAgO8HpUe6tnvrVC8HtVXIMjS5p4IRWlFo4eDJP9VtLNw1t5QNybrX3Bdiz+L9G+bQX+R5UxbgQG83A==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-core-backend/0.1.7/6805c2395d7e8a8dc80ebabc5120d322cbbef939}
+  '@knittotextile/knitto-core-backend@0.1.8':
+    resolution: {integrity: sha512-0baf6UXZay2Yfs2pWHomprBxfQ5MxA+u6DP6ygUq/fMXKfH+iGoHqFEgL3BiIqcN7dpfWZ0YY698FCzROMRMOg==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-core-backend/0.1.8/8b57ec3ef0aaf61c4d283ca9926a6d7486aba694}
     engines: {node: '>=20'}
 
-  '@knittotextile/knitto-http@0.1.10':
-    resolution: {integrity: sha512-SJGx1n/U0/q4gJdEN7DJlGh1lA3BtJGR7EY2bo5B/ifVE62vp8DOMKZo1U0f89HTXB8fxsgecpANBB0IlkE1Qw==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-http/0.1.10/a5ec43119dbc07c81fce40afa7709bc36e719248}
+  '@knittotextile/knitto-http@0.1.11':
+    resolution: {integrity: sha512-Svzru/qor+/ggEUDBVAzxVT2pWg0q+TtGSARvm3MDqZpQX11J8cHCOP3tRZYnl65xMilKfI0iQ+5iFzsowjnYg==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-http/0.1.11/5ebbedf84aaf7dc57877dd0b97e50f6b7776d869}
     engines: {node: '>=20'}
 
-  '@knittotextile/knitto-mysql@0.1.11':
-    resolution: {integrity: sha512-opipg6s26nX3t3Z9QVKTu2qDx6atPWpkKAQ9ZAKiSmj53zKt20jLUIKLzMvlNaTKWEnZ184shOAgZ+SwFxrrGg==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-mysql/0.1.11/927e552462f61e86187adce217a38a69d46d3d62}
+  '@knittotextile/knitto-mysql@0.1.12':
+    resolution: {integrity: sha512-uSsqAw0VPRFACJVRoc8HTOC+RfKWZT2GBz5hMja3Zgcq5ufGGYWeycRL4NztVxtmgr/vlZDddfhNLTIaLzZjbw==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-mysql/0.1.12/7f67ad86f65c9bd5341425d3d7697a863d9c3b70}
     engines: {node: '>=20'}
 
   '@knittotextile/knitto-rabbitmq@1.0.0':
@@ -3300,15 +3300,15 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.1
       '@jridgewell/sourcemap-codec': 1.4.15
 
-  '@knittotextile/knitto-core-backend@0.1.7':
+  '@knittotextile/knitto-core-backend@0.1.8':
     dependencies:
       tslib: 2.6.2
       winston: 3.11.0
       winston-daily-rotate-file: 4.7.1(winston@3.11.0)
 
-  '@knittotextile/knitto-http@0.1.10(typescript@5.5.4)':
+  '@knittotextile/knitto-http@0.1.11(typescript@5.5.4)':
     dependencies:
-      '@knittotextile/knitto-core-backend': 0.1.7
+      '@knittotextile/knitto-core-backend': 0.1.8
       '@types/body-parser': 1.19.5
       '@types/cors': 2.8.17
       '@types/express': 5.0.3
@@ -3321,9 +3321,9 @@ snapshots:
       - supports-color
       - typescript
 
-  '@knittotextile/knitto-mysql@0.1.11':
+  '@knittotextile/knitto-mysql@0.1.12':
     dependencies:
-      '@knittotextile/knitto-core-backend': 0.1.7
+      '@knittotextile/knitto-core-backend': 0.1.8
       '@types/express': 5.0.3
       mysql2: 3.9.2
       tslib: 2.6.2
