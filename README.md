@@ -13,10 +13,10 @@ struktur project bisa dilihat di [sini](https://github.com/knittotextile/rest-bo
 3. Jalankan ``pnpm dev``
 
 ## Aturan deploy ke production
-![Flow git fitur](./storage/static/private/images/flow_deployment_production.webp.webp)
+![Flow git fitur](./storage/static/private/images/flow_deployment_production.webp)
 
 ## Flow Git Perbaikan issue production
-![Flow git fitur](./storage/static/private/images/flow_git_prod_issue.webp.webp)
+![Flow git fitur](./storage/static/private/images/flow_git_prod_issue.webp)
 
 ## Flow Git Development Fitur
 ![Flow git fitur](./storage/static/private/images/flow_git_fitur.webp)
