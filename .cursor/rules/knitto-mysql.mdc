@@ -61,19 +61,32 @@ const db = new MySqlConnector(config); // JANGAN!
 
 | Situasi | Method | Alasan |
 |---------|--------|--------|
-| CRUD repetitif | `raw()` | Caching prepared statement, faster |
-| Dynamic query | `rawQuery()` | Tidak ada caching, lebih fleksibel |
-| High-traffic endpoint | `raw()` | Performance benefit dari caching |
-| Complex reporting | `rawQuery()` | Query berubah-ubah |
-| Multi-service | `rawQuery()` | Safe dari prepared statement limit |
-| Batch dengan pattern sama | `raw()` | Reuse prepared statement |
+| CRUD repetitif | `rawQuery()` | Caching prepared statement (LRU), faster |
+| Dynamic query | `raw()` | Tidak ada caching, lebih fleksibel |
+| High-traffic endpoint | `rawQuery()` | Performance benefit dari caching |
+| Complex reporting | `raw()` | Query berubah-ubah, tidak perlu cache |
+| Multi-service | `raw()` | Safe dari prepared statement limit |
+| Batch dengan pattern sama | `rawQuery()` | Reuse cached prepared statement |
+| One-time migration | `raw()` | Tidak perlu overhead caching |
+
+**Quick Comparison:**
+
+| Aspek | `raw()` | `rawQuery()` |
+|-------|---------|--------------|
+| **Prepared Statement** | ❌ Tidak | ✅ Ya (dengan caching LRU) |
+| **Performance (Repetitive)** | ⚠️ Slower | ✅ Faster (reuse cached) |
+| **Performance (One-time)** | ✅ Faster | ⚠️ Slightly slower |
+| **Memory Usage** | ✅ Lower | ⚠️ Higher (cache overhead) |
+| **Multi-service Safe** | ✅ Yes | ⚠️ Risk (shared limit) |
+| **Best For** | Dynamic queries, reporting | CRUD operations, repeated queries |
 
 ```typescript
-// ✅ GOOD - raw() untuk query repetitif
+// ✅ GOOD - rawQuery() untuk query repetitif (dengan caching)
 export const getUserById: TRequestFunction = async (req) => {
   const { id } = req.params;
 
-  const [user] = await mysqlConnection.raw<User[]>(
+  // Query ini sering dipakai, benefit dari prepared statement cache
+  const [user] = await mysqlConnection.rawQuery<User[]>(
     'SELECT * FROM users WHERE id = ?',
     [id]
   );
@@ -81,7 +94,7 @@ export const getUserById: TRequestFunction = async (req) => {
   return { data: user };
 };
 
-// ✅ GOOD - rawQuery() untuk dynamic query
+// ✅ GOOD - raw() untuk dynamic query (tidak perlu cache)
 export const advancedSearch: TRequestFunction = async (req) => {
   let query = 'SELECT * FROM users WHERE 1=1';
   const params: any[] = [];
@@ -96,12 +109,14 @@ export const advancedSearch: TRequestFunction = async (req) => {
     params.push(req.query.age);
   }
 
-  const users = await mysqlConnection.rawQuery<User[]>(query, params);
+  // Dynamic query, banyak variasi, gunakan raw()
+  const users = await mysqlConnection.raw<User[]>(query, params);
   return { data: users };
 };
 
-// ❌ BAD - Jangan gunakan raw() untuk dynamic query
-const query = `SELECT * FROM users WHERE name = '${name}'`; // SQL Injection!
+// ❌ BAD - String concatenation (SQL Injection!)
+const query = `SELECT * FROM users WHERE name = '${name}'`;
+await mysqlConnection.raw(query);
 ```
 
 ### 3. SQL Injection Prevention - WAJIB Parameterized Query
@@ -290,16 +305,16 @@ await mysqlConnection.transaction(async (trx) => {
 await sendEmail(user.email); // ✅ Good
 ```
 
-### 4. ❌ Jangan Gunakan raw() untuk Dynamic Query
+### 4. ❌ Jangan Gunakan rawQuery() untuk Dynamic Query
 
 ```typescript
 // BAD - Banyak variasi query, prepared statement cache tidak efektif
 let query = 'SELECT * FROM users WHERE 1=1';
 if (name) query += ` AND name = '${name}'`;
 if (age) query += ` AND age = ${age}`;
-await mysqlConnection.raw(query); // ❌ Pakai rawQuery untuk ini
+await mysqlConnection.rawQuery(query); // ❌ Gunakan raw() untuk dynamic query
 
-// GOOD - Gunakan rawQuery untuk dynamic query
+// GOOD - Gunakan raw() untuk dynamic query
 let query = 'SELECT * FROM users WHERE 1=1';
 const params: any[] = [];
 
@@ -313,12 +328,13 @@ if (age) {
   params.push(age);
 }
 
-await mysqlConnection.rawQuery(query, params); // ✅
+// Dynamic query dengan banyak variasi, gunakan raw()
+await mysqlConnection.raw(query, params); // ✅
 ```
 
 ## 📝 Contoh Implementation Pattern
 
-### Controller Pattern dengan raw()
+### Controller Pattern dengan rawQuery()
 
 ```typescript
 import { TRequestFunction } from '@knittotextile/knitto-http';
@@ -326,11 +342,12 @@ import mysqlConnection from '@/libs/config/mysqlConnection';
 import { NotFoundException } from '@knittotextile/knitto-core-backend';
 import { MySqlResultSetHeader } from '@knittotextile/knitto-mysql';
 
-// READ - Query repetitif, gunakan raw()
+// READ - Query repetitif, gunakan rawQuery() untuk caching
 export const getUserById: TRequestFunction = async (req) => {
   const { id } = req.params;
 
-  const [user] = await mysqlConnection.raw<User[]>(
+  // Query repetitif, benefit dari prepared statement cache
+  const [user] = await mysqlConnection.rawQuery<User[]>(
     'SELECT id, name, email, created_at FROM users WHERE id = ?',
     [id]
   );
@@ -342,11 +359,11 @@ export const getUserById: TRequestFunction = async (req) => {
   return { message: 'Success', data: user };
 };
 
-// CREATE - Write operation
+// CREATE - Write operation (repetitif, gunakan rawQuery)
 export const createUser: TRequestFunction = async (req) => {
   const data = req.body as TUserValidation;
 
-  const result = await mysqlConnection.raw<MySqlResultSetHeader>(
+  const result = await mysqlConnection.rawQuery<MySqlResultSetHeader>(
     'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
     [data.name, data.email, data.password]
   );
@@ -399,7 +416,7 @@ export default class OrderRepo extends BaseRepository {
 }
 ```
 
-### Service Pattern dengan rawQuery() untuk Dynamic Search
+### Service Pattern dengan raw() untuk Dynamic Search
 
 ```typescript
 import mysqlConnection from '@/libs/config/mysqlConnection';
@@ -413,6 +430,7 @@ interface SearchCriteria {
 }
 
 export const searchUsers = async (criteria: SearchCriteria) => {
+  // Dynamic query dengan banyak variasi, gunakan raw()
   let query = 'SELECT * FROM users WHERE 1=1';
   const params: any[] = [];
 
@@ -443,7 +461,8 @@ export const searchUsers = async (criteria: SearchCriteria) => {
 
   query += ' ORDER BY created_at DESC LIMIT 100';
 
-  return await mysqlConnection.rawQuery<User[]>(query, params);
+  // Gunakan raw() karena query berubah-ubah (dynamic)
+  return await mysqlConnection.raw<User[]>(query, params);
 };
 ```
 
@@ -460,12 +479,13 @@ export const searchUsers = async (criteria: SearchCriteria) => {
 
 ## 📊 Performance Tips
 
-1. **Gunakan raw() untuk query repetitif** - Caching prepared statement meningkatkan performa
-2. **Gunakan rawQuery() untuk query jarang** - Menghindari prepared statement limit
+1. **Gunakan rawQuery() untuk query repetitif** - Prepared statement cache (LRU) meningkatkan performa
+2. **Gunakan raw() untuk dynamic queries** - Menghindari cache overhead untuk query yang jarang diulang
 3. **Keep transactions short** - Lock table sebentar mungkin
 4. **Use indexes** - Pastikan kolom WHERE/JOIN ter-index
 5. **Limit results** - Gunakan LIMIT untuk query yang return banyak data
 6. **Connection pooling** - Gunakan connection limit yang sesuai dengan load
+7. **Auto-retry mechanism** - Library sudah implement 3x retry untuk prepared statement errors
 
 ---
 

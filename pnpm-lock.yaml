@@ -15,8 +15,8 @@ importers:
         specifier: ~0.1.11
         version: 0.1.11(typescript@5.5.4)
       '@knittotextile/knitto-mysql':
-        specifier: ~0.1.12
-        version: 0.1.12
+        specifier: ~0.1.14
+        version: 0.1.14
       '@knittotextile/knitto-rabbitmq':
         specifier: ^1.0.0
         version: 1.0.0
@@ -548,8 +548,8 @@ packages:
     resolution: {integrity: sha512-Svzru/qor+/ggEUDBVAzxVT2pWg0q+TtGSARvm3MDqZpQX11J8cHCOP3tRZYnl65xMilKfI0iQ+5iFzsowjnYg==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-http/0.1.11/5ebbedf84aaf7dc57877dd0b97e50f6b7776d869}
     engines: {node: '>=20'}
 
-  '@knittotextile/knitto-mysql@0.1.12':
-    resolution: {integrity: sha512-uSsqAw0VPRFACJVRoc8HTOC+RfKWZT2GBz5hMja3Zgcq5ufGGYWeycRL4NztVxtmgr/vlZDddfhNLTIaLzZjbw==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-mysql/0.1.12/7f67ad86f65c9bd5341425d3d7697a863d9c3b70}
+  '@knittotextile/knitto-mysql@0.1.14':
+    resolution: {integrity: sha512-qv26jR1cds8OEei0jW/JzvTf6eneTURKRwOiT6ypI3OYAf04akEj2G7R9cuHYH/4kh0/VHfDw/kLtuzVzdSpDQ==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-mysql/0.1.14/3aa97eae2a50a03e78596541272a4b77a8022c95}
     engines: {node: '>=20'}
 
   '@knittotextile/knitto-rabbitmq@1.0.0':
@@ -3321,7 +3321,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@knittotextile/knitto-mysql@0.1.12':
+  '@knittotextile/knitto-mysql@0.1.14':
     dependencies:
       '@knittotextile/knitto-core-backend': 0.1.8
       '@types/express': 5.0.3

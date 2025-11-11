@@ -55,7 +55,7 @@
 	"dependencies": {
 		"@knittotextile/knitto-core-backend": "~0.1.8",
 		"@knittotextile/knitto-http": "~0.1.11",
-		"@knittotextile/knitto-mysql": "~0.1.12",
+		"@knittotextile/knitto-mysql": "~0.1.14",
 		"@knittotextile/knitto-rabbitmq": "^1.0.0",
 		"bcryptjs": "~2.4.3",
 		"dotenv": "~16.4.5",
