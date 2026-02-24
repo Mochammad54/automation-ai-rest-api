@@ -22,8 +22,10 @@ File ini HANYA berisi best practices dan guidelines penggunaan dalam context boi
 
 ```typescript
 import {
-  logger,                        // Logger utama
-  createHttpLogger,              // HTTP request logger
+  logger,                        // Logger utama (Pino)
+  createLogger,                  // Factory untuk membuat logger instance
+  setLogger,                     // Set global logger instance
+  createFileLogger,              // Logger untuk file/stream terpisah
   dump,                          // Error display utility
   moduleImporter,                // Auto-load modules
   singleFlight,                  // Prevent race condition
@@ -37,45 +39,58 @@ import {
 
 ## 🎯 Best Practices Penggunaan
 
-### 1. Logger - WAJIB Structured Logging
-```typescript
-// ✅ GOOD - Selalu berikan context object
-logger.info('User login successful', {
-  userId: user.id,
-  email: user.email,
-  timestamp: new Date()
-});
+### 1. Logger - WAJIB Structured Logging (Pino)
 
-logger.error('Database connection failed', error, {
-  database: 'mysql',
-  host: 'localhost',
-  operation: 'getUserById'
-});
+**Bootstrap (di entry point aplikasi, sekali saja):**
+```typescript
+import { createLogger, setLogger } from '@knittotextile/knitto-core-backend';
+
+setLogger(createLogger({
+  redact: ['body.creditCard'],  // opsional: path tambahan untuk redaction
+  timeZone: 'Asia/Jakarta'      // opsional: default Asia/Jakarta
+}));
+```
+
+**Penggunaan di modul lain:**
+```typescript
+import { logger } from '@knittotextile/knitto-core-backend';
+
+// ✅ GOOD - Structured logging dengan context object
+logger.info({ userId: user.id, email: user.email }, 'User login successful');
+
+logger.error({ err: error, database: 'mysql', host: 'localhost', operation: 'getUserById' }, 'Database connection failed');
+
+// ✅ GOOD - HTTP request logging
+logger.info({ method: req.method, url: req.url, statusCode: res.statusCode, responseTime }, 'request');
 
 // ❌ BAD - String only tanpa context
 logger.info('User login');
-logger.error('Database error: ' + error.message);
+logger.error('Database error');
 ```
+
+**Level Pino:** `trace`, `debug`, `info`, `warn`, `error`, `fatal`
 
 ### 2. HTTP Logger - Setup di Index
 ```typescript
 // Setup di src/app/http/index.ts
-const httpLogger = createHttpLogger('./storage/logs/http.log', 'Asia/Jakarta');
+import { logger } from '@knittotextile/knitto-core-backend';
 
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
-    httpLogger.info({
+    logger.info({
       method: req.method,
       url: req.url,
       statusCode: res.statusCode,
       responseTime: Date.now() - start,
       userId: req.user?.id
-    });
+    }, 'request');
   });
   next();
 });
 ```
+
+**Catatan:** `createHttpLogger` sudah dihapus di v0.2.0+. Gunakan `logger.info()` dengan structured logging.
 
 ### 3. Exception Classes - WAJIB Gunakan yang Tepat
 
@@ -112,6 +127,20 @@ if (!user.isAdmin) {
 throw new Error('User tidak ditemukan');
 throw new NotFoundException('Data tidak ditemukan'); // Tidak ada context
 ```
+
+### 3. Dump - Error Display Utility
+
+```typescript
+import { dump } from '@knittotextile/knitto-core-backend';
+
+try {
+  await riskyOp();
+} catch (error) {
+  dump(error); // Development: pretty format, Production: structured fields
+}
+```
+
+**Production fields:** `err_name`, `err_message`, `err_stack`, `err_code`, `err_statusCode`, `err_cause`
 
 ### 4. Single Flight - Untuk Expensive Operations
 
@@ -154,6 +183,8 @@ return singleFlight('data', async () => { ... });
 
 ### 5. Module Importer - Untuk Auto-loading
 
+**Catatan:** `moduleImporter` adalah async function yang mengembalikan Promise.
+
 ```typescript
 // ✅ GOOD - Auto-load routes dengan type safety
 interface RouteModule {
@@ -179,7 +210,7 @@ routeModules.forEach(module => {
 2. ❌ **Jangan log tanpa context object**
    ```typescript
    logger.info('Processing data'); // BAD
-   logger.info('Processing data', { userId, dataType, count }); // GOOD
+   logger.info({ userId, dataType, count }, 'Processing data'); // GOOD
    ```
 
 3. ❌ **Jangan overuse single flight**
@@ -197,14 +228,15 @@ routeModules.forEach(module => {
    try {
      await operation();
    } catch (error) {
-     logger.error('Error', error); // Error hilang
+     logger.error({ err: error }, 'Error'); // Error hilang
    }
 
    // GOOD
    try {
      await operation();
    } catch (error) {
-     logger.error('Error', error);
+     dump(error);
+     logger.error({ err: error }, 'Error');
      throw new GeneralException('Failed', { originalError: error });
    }
    ```
@@ -216,6 +248,7 @@ routeModules.forEach(module => {
 import { TRequestFunction } from '@knittotextile/knitto-http';
 import {
   logger,
+  dump,
   NotFoundException,
   InvalidParameterException,
   GeneralException
@@ -229,25 +262,26 @@ export const getUserById: TRequestFunction = async (req) => {
   }
 
   try {
-    logger.info('Fetching user', { userId: id });
+    logger.info({ userId: id }, 'Fetching user');
 
     const user = await User.findById(id);
     if (!user) {
       throw new NotFoundException('User tidak ditemukan', { userId: id });
     }
 
-    logger.info('User found', { userId: id, email: user.email });
+    logger.info({ userId: id, email: user.email }, 'User found');
 
     return {
       message: 'Success',
-      data: user
+      result: user
     };
   } catch (error) {
     if (error instanceof NotFoundException) {
       throw error;
     }
 
-    logger.error('Failed to fetch user', error, { userId: id });
+    dump(error);
+    logger.error({ err: error, userId: id }, 'Failed to fetch user');
     throw new GeneralException('Gagal mengambil data user', { userId: id });
   }
 };
@@ -259,7 +293,7 @@ import { singleFlight, logger, NotFoundException } from '@knittotextile/knitto-c
 
 export const getProductById = async (id: string) => {
   return singleFlight(`product-${id}`, async () => {
-    logger.info('Fetching product', { productId: id });
+    logger.info({ productId: id }, 'Fetching product');
 
     const product = await db.products.findOne({ id });
     if (!product) {
@@ -275,8 +309,9 @@ export const getProductById = async (id: string) => {
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `APP_LOG_LEVEL` | `debug` | Level logging (debug, info, warning, error) |
+| `APP_LOG_LEVEL` | `debug` | Level logging Pino (trace, debug, info, warn, error, fatal) |
 | `DEBUG_SINGLE_FLIGHT` | `false` | Enable debug untuk single flight |
+| `NODE_ENV` | - | Environment (development, production) |
 
 ---
 

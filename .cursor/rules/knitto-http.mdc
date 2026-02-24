@@ -22,10 +22,12 @@ File ini HANYA berisi best practices dan guidelines penggunaan dalam context boi
 
 ```typescript
 import {
-  ExpressServer,           // Class utama untuk server
-  Router,                  // Express Router
-  requestHandler,          // Wrapper untuk controller
-  requestValidator,        // Validation middleware
+  createHttpServer,        // Factory untuk membuat server instance
+  startHttpServer,          // Start HTTP server
+  pushGlobalHttpMiddleware, // Menambahkan global middleware
+  ExpressType,             // Type untuk Express (Request, Response, NextFunction)
+  requestHandler,           // Wrapper untuk controller (opsional, sudah otomatis)
+  requestValidator,         // Validation middleware
   sendResponse,            // Response utility
   basicValidationMessage,  // Validation messages
   TRequestFunction,        // Type untuk controller
@@ -147,7 +149,7 @@ const routes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/users',
     handler: [
-      requestValidator({ body: CreateUserValidation }),  // Validasi body
+      requestValidator({ type: CreateUserValidation, requestType: 'body' }),  // Validasi body
       controller.createUser
     ]
   },
@@ -155,7 +157,7 @@ const routes: RouteDefinition[] = [
     method: 'GET',
     path: '/api/users',
     handler: [
-      requestValidator({ query: QueryValidation }),      // Validasi query
+      requestValidator({ type: QueryValidation, requestType: 'query' }),      // Validasi query
       controller.listUsers
     ]
   }
@@ -213,7 +215,7 @@ const routes: RouteDefinition[] = [
     method: 'POST',
     path: '/api/admin/users',
     handler: [
-      requestValidator({ body: CreateUserValidation }),  // 1. Validate first
+      requestValidator({ type: CreateUserValidation, requestType: 'body' }),  // 1. Validate first
       authMiddleware,                                    // 2. Then authenticate
       adminMiddleware,                                   // 3. Then authorize
       controller.createUser                              // 4. Finally business logic
@@ -226,7 +228,7 @@ const badRoutes = [
   {
     handler: [
       controller.createUser,                            // ❌ Business logic dulu
-      requestValidator({ body: CreateUserValidation }) // ❌ Validasi terakhir
+      requestValidator({ type: CreateUserValidation, requestType: 'body' }) // ❌ Validasi terakhir
     ]
   }
 ];
@@ -310,7 +312,7 @@ const BadSchema = object({
 
 ```typescript
 // BAD - Export Router instance
-import { Router } from '@knittotextile/knitto-http';
+import { Router } from 'express';
 const router = Router();
 router.get('/users', ...);
 export default router; // ❌
@@ -351,7 +353,7 @@ export const badController: TRequestFunction = async (req) => {
 // GOOD - Gunakan requestValidator
 const routes: RouteDefinition[] = [{
   handler: [
-    requestValidator({ body: CreateUserValidation }), // ✅
+    requestValidator({ type: CreateUserValidation, requestType: 'body' }), // ✅
     controller.createUser
   ]
 }];
@@ -477,9 +479,9 @@ export default routes;
 
 ```typescript
 // src/app/http/index.ts
-import { ExpressServer } from '@knittotextile/knitto-http';
+import { createHttpServer, startHttpServer, pushGlobalHttpMiddleware } from '@knittotextile/knitto-http';
 
-const server = new ExpressServer({
+const server = createHttpServer({
   port: process.env.PORT || '3000',
   routerPath: {
     basePath: './src/app/http',
@@ -493,11 +495,11 @@ const server = new ExpressServer({
   }
 });
 
-// Global middlewares
-server.pushGlobalMiddleware(loggerMiddleware);
-server.pushGlobalMiddleware(authMiddleware);
+// Global middlewares (panggil sebelum startHttpServer)
+pushGlobalHttpMiddleware(server, loggerMiddleware);
+pushGlobalHttpMiddleware(server, authMiddleware);
 
-server.start();
+await startHttpServer(server);
 ```
 
 ## 🎨 Pattern untuk Use Cases Umum
