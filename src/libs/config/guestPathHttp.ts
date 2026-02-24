@@ -27,7 +27,7 @@ const guestPath: IGuestPathCfg[] = [
 	{
 		path: '/',
 		method: ['get']
-	},
+	}
 ];
 
 export default guestPath;

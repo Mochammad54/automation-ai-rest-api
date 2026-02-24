@@ -3,9 +3,8 @@ export default function createDate(date: Date, opt: OptionDateFormat): string | 
 	if (opt === 'YYMM') {
 		const year = date.getUTCFullYear() % 100;
 		let month: string | number = date.getUTCMonth() + 1;
-		if (month < 10) month = '0' + month;
-		return year + '' + month;
-	} else {
-		return undefined;
+		if (month < 10) { month = `0${month}`; }
+		return `${year}${month}`;
 	}
+	return undefined;
 };

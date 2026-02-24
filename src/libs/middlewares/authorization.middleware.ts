@@ -69,19 +69,19 @@ const authorizeMiddleware = (
 			break;
 		default:
 			jwt.verify(token[1], APP_SECRET_KEY, async (err: any, decode: any) => {
-				if (err)
+				if (err) {
 					sendResponse(
 						{ status: 401, result: 'Invalid Token or expired token.' },
 						res
 					);
-				else {
+				} else {
 					const [user] = await mysqlConnection.raw<
-					Array<{
-						id_user: number;
-						nama: string;
-						username: string;
-						level: string;
-					}>
+						Array<{
+							id_user: number;
+							nama: string;
+							username: string;
+							level: string;
+						}>
 					>(
 						'SELECT id_user, nama, username, level FROM user WHERE id_user = ?',
 						[decode.id_user]

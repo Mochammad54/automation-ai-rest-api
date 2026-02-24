@@ -43,7 +43,6 @@ const logout: TRequestFunction = async (req) => {
 	return {};
 };
 
-
 export default {
 	login,
 	logout

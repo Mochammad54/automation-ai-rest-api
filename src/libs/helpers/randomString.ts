@@ -1,4 +1,4 @@
-const randomString = (length: number = 10) => {
+const randomString = (length = 10) => {
 	const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 	let randomString = '';
 

@@ -1,4 +1,4 @@
-import{ rabbitMQConfig } from '@/libs/config';
+import { rabbitMQConfig } from '@/libs/config';
 import { logger } from '@knittotextile/knitto-core-backend';
 import rabbitConnection from '@/libs/config/rabbitConnection';
 

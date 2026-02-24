@@ -16,8 +16,8 @@ const idempotencyRequest = async (
 	next: ExpressType.NextFunction
 ) => {
 	if (
-		['PUT', 'POST', 'PATCH', 'DELETE'].includes(req.method) &&
-		!ALLOWED_LIST_PATH.includes(req.path)
+		['PUT', 'POST', 'PATCH', 'DELETE'].includes(req.method)
+		&& !ALLOWED_LIST_PATH.includes(req.path)
 	) {
 		const clientIp = req.headers['x-forwarded-for'] || req.ip;
 		const requestData = `${clientIp}.${req.method.toLowerCase()}.${req.path.toLowerCase()}`;
