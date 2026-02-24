@@ -2,6 +2,9 @@
 
 Repository ini digunakan untuk base dasar untuk pembuatan aplikasi backend, dan akan selalu di update sesuai kebutuhan yang ada di knitto.
 
+**📚 Dokumentasi Lengkap:**  
+Untuk detail lengkap layer responsibilities, templates, decision guide, dan best practices, lihat [Cursor Rules - Boilerplate](./.cursor/rules/boilerplate.mdc)
+
 ---
 
 ## 📋 Daftar Isi
@@ -36,14 +39,25 @@ Repository ini digunakan untuk base dasar untuk pembuatan aplikasi backend, dan 
 │  │  │  ├─ [nama-domain]/            # domain atau modul fitur
 │  │  │  │  ├─ [nama-fitur]/          # fitur spesifik dalam domain
 │  │  │  │  │  ├─ [nama-fitur].controller.ts    # handler request/response
-│  │  │  │  │  ├─ [nama-fitur].service.ts       # business logic (optional)
-│  │  │  │  │  ├─ [nama-fitur].repo.ts          # data access layer (optional)
 │  │  │  │  │  ├─ [nama-fitur].request.ts       # validasi input request
 │  │  │  │  │  ├─ [nama-fitur].routes.ts        # definisi route endpoints
-│  │  │  │  │  ├─ [nama-fitur].spec.ts          # unit test
-│  │  │  │  │  └─ services/                     # sub-services (jika kompleks)
-│  │  │  │  │     ├─ [sub-service-1].service.ts
-│  │  │  │  │     └─ [sub-service-2].service.ts
+│  │  │  │  │  ├─ domain/                       # aturan bisnis (unit test wajib)
+│  │  │  │  │  │  └─ *.domain.ts
+│  │  │  │  │  ├─ queries/                      # SELECT queries
+│  │  │  │  │  │  └─ *.queries.ts
+│  │  │  │  │  ├─ repo/                         # INSERT/UPDATE/DELETE (optional)
+│  │  │  │  │  │  └─ *.repo.ts
+│  │  │  │  │  ├─ use-case/                     # flow orchestration (optional)
+│  │  │  │  │  │  └─ *.use-case.ts
+│  │  │  │  │  ├─ service/                      # external service calls (optional)
+│  │  │  │  │  │  └─ *.service.ts
+│  │  │  │  │  ├─ helper/                       # utility functions (unit test wajib)
+│  │  │  │  │  │  └─ *.helper.ts
+│  │  │  │  │  └─ __tests__/                    # unit tests
+│  │  │  │  │     ├─ domain/
+│  │  │  │  │     │  └─ *.domain.spec.ts
+│  │  │  │  │     └─ helper/
+│  │  │  │  │        └─ *.helper.spec.ts
 │  │  │  │  │
 │  │  │  │  └─ [sub-fitur]/           # nested fitur dalam domain
 │  │  │  │     ├─ [sub-fitur].controller.ts
@@ -136,12 +150,20 @@ Repository ini digunakan untuk base dasar untuk pembuatan aplikasi backend, dan 
 Setiap fitur mengikuti pola penamaan konsisten:
 ```
 [nama-fitur].controller.ts    # Handler HTTP request/response
-[nama-fitur].service.ts       # Business logic (optional, jika kompleks)
-[nama-fitur].repo.ts          # Database queries (optional, jika butuh)
 [nama-fitur].request.ts       # Request validation schema
 [nama-fitur].routes.ts        # Route definitions
-[nama-fitur].spec.ts          # Unit tests
+domain/*.domain.ts            # Business rules (unit test wajib)
+queries/*.queries.ts          # SELECT queries
+repo/*.repo.ts                # INSERT/UPDATE/DELETE (optional)
+use-case/*.use-case.ts        # Flow orchestration (optional)
+service/*.service.ts          # External service calls (optional)
+helper/*.helper.ts            # Utility functions (unit test wajib)
+__tests__/domain/*.domain.spec.ts  # Unit tests domain
+__tests__/helper/*.helper.spec.ts  # Unit tests helper
 ```
+
+**📚 Detail Lengkap Penamaan dan Template:**  
+Lihat [Cursor Rules - Boilerplate](./.cursor/rules/boilerplate.mdc) untuk template lengkap setiap file.
 
 ### Contoh Penamaan
 ```
@@ -187,102 +209,25 @@ http/
    └─ pallet/
 ```
 
-#### Layer Pattern per Fitur
+#### Layer Overview
 
-**Controller Layer** (`*.controller.ts`)
-- Handler untuk HTTP request dan response
-- Validasi input menggunakan request validator
-- Query SELECT langsung tanpa repository
-- Memanggil service atau repository untuk write operations
-- Format response ke client
-```typescript
-// Simple - Query SELECT langsung
-export const listPermintaan: TRequestFunction = async (req) => {
-  const result = await mysqlConnection.raw<any[]>(
-    'SELECT * FROM vopr_cari_permintaan_chemical'
-  );
-  return { message: 'Success', data: result };
-};
+Setiap fitur dapat memiliki layer berikut (semua optional kecuali controller, request, routes):
 
-// Dengan Repository untuk write operations
-export const createPermintaan: TRequestFunction = async (req) => {
-  const data = req.body as TPermintaanValidation;
-  const repo = new CariPermintaanChemicalRepo();
-  await repo.insertCariPermintaanChemical(data);
-  return { message: 'Data berhasil dibuat' };
-};
-```
+- **Controller** - HTTP request/response handler
+- **Domain** - Business rules (unit test wajib)
+- **Queries** - SELECT queries dari database
+- **Repo** - INSERT/UPDATE/DELETE operations
+- **Use-Case** - Flow orchestration untuk logic kompleks
+- **Service** - External service calls
+- **Helper** - Utility functions tanpa business logic (unit test wajib)
+- **__tests__** - Unit tests untuk domain dan helper
 
-**Service Layer** (`*.service.ts`) - **Optional**
-- Business logic dan orkestrasi proses
-- Query SELECT langsung di service (tanpa repository)
-- Koordinasi antara multiple repositories untuk write operations
-- Logic bisnis yang kompleks
-- Digunakan ketika logic terlalu kompleks untuk controller
-```typescript
-export const processData = async (data: any) => {
-  // Query SELECT langsung di service
-  const [dataFromDb] = await mysqlConnection.raw<any[]>(
-    'SELECT * FROM table_name WHERE id = ?',
-    [data.id]
-  );
-  
-  // Business logic
-  const processed = { ...dataFromDb, calculated: dataFromDb.value * 2 };
-  
-  // Write operations menggunakan repository
-  const repo = new NamaRepo();
-  await repo.updateData(data.id, processed);
-  
-  return processed;
-};
-```
-
-**Repository Layer** (`*.repo.ts`) - **Optional**
-- Data access layer untuk mutasi data
-- HANYA untuk query yang MENGUBAH data (INSERT, UPDATE, DELETE)
-- Query SELECT yang reusable cukup di service saja
-- Satu repo mencerminkan proses mutasi data dalam satu domain, BUKAN satu tabel
-- Bisa berisi operasi ke multiple tables dalam satu proses bisnis
-- WAJIB extend dari BaseRepository
-- Class-based pattern, bukan instance
-
-**Request Validation** (`*.request.ts`)
-- Schema validasi input menggunakan Valibot
-- Type definitions untuk request
-```typescript
-export const ScanPalletValidation = object({
-  barcode_pallet: string(),
-  no_permintaan: string()
-});
-```
-
-**Routes** (`*.routes.ts`)
-- Definisi endpoint dan HTTP methods
-- Mapping route ke controller
-- Middleware per route
-```typescript
-export default [
-  {
-    method: 'GET',
-    path: '/api/cari-permintaan',
-    handler: [listPermintaan]
-  }
-];
-```
-
-#### Sub-Services (Untuk Fitur Kompleks)
-Jika fitur memiliki logic yang sangat kompleks, pecah ke dalam sub-services:
-```
-cari-permintaan-chemical/
-├─ cari-permintaan-chemical.controller.ts
-├─ cari-permintaan-chemical.repo.ts
-├─ cari-permintaan-chemical.request.ts
-├─ cari-permintaan-chemical.routes.ts
-└─ services/
-   ├─ cari-permintaan-chemical.service.ts
-   └─ scan-pallet.service.ts
-```
+**📚 Detail Lengkap Layer Responsibilities, Templates, dan Decision Guide:**  
+Lihat [Cursor Rules - Boilerplate](./.cursor/rules/boilerplate.mdc) untuk:
+- Penjelasan detail setiap layer
+- Template kode lengkap
+- Decision guide (kapan menggunakan layer apa)
+- Best practices dan contoh implementasi
 
 ### 3. 📂 **src/shared/**
 **Shared business logic yang reusable**
@@ -363,69 +308,71 @@ Test files yang terintegrasi atau end-to-end testing
 
 ## 💡 Contoh Implementasi
 
-### Contoh 1: Fitur Sederhana (Tanpa Service & Repo)
+### Contoh 1: Fitur Sederhana
 Untuk fitur yang sederhana, cukup gunakan controller langsung:
 ```
 home/
 ├─ home.controller.ts
+├─ home.request.ts
 └─ home.routes.ts
 ```
 
-### Contoh 2: Fitur dengan Business Logic
-Untuk fitur dengan business logic, tambahkan service:
+### Contoh 2: Fitur dengan Business Rules
+Untuk fitur dengan business rules, tambahkan domain layer:
 ```
-pengosongan-mesin/
-├─ pengosongan-mesin.controller.ts
-├─ pengosongan-mesin.service.ts      # Business logic
-├─ pengosongan-mesin.request.ts
-└─ pengosongan-mesin.routes.ts
+auth/
+├─ auth.controller.ts
+├─ auth.request.ts
+├─ auth.routes.ts
+├─ domain/
+│  └─ auth.domain.ts          # Business rules (unit test wajib)
+└─ __tests__/
+   └─ domain/
+      └─ auth.domain.spec.ts
 ```
 
-### Contoh 3: Fitur dengan Data Access (Write Operations)
-Untuk fitur yang butuh write operations reusable, tambahkan repo:
+### Contoh 3: Fitur dengan Database Operations
+Untuk fitur yang butuh database operations:
 ```
 cari-permintaan-chemical/
 ├─ cari-permintaan-chemical.controller.ts
-├─ cari-permintaan-chemical.repo.ts      # Write operations (INSERT/UPDATE/DELETE)
 ├─ cari-permintaan-chemical.request.ts
-└─ cari-permintaan-chemical.routes.ts
-```
-
-**Contoh Repository (Domain-Driven, Multiple Tables):**
-```typescript
-// Repository mencerminkan proses mutasi data dalam domain
-export default class CariPermintaanChemicalRepo extends BaseRepository {
-  // Proses insert cari permintaan
-  async insertCariPermintaanChemical(data: {...}) {
-    const conn = this.getConnection();
-    return await conn.raw('INSERT INTO opr_cari_permintaan_chemical...');
-  }
-
-  // Proses update progres (update multiple tables)
-  async updateProgresDetailPermintaan(no_permintaan: string) {
-    const conn = this.getConnection();
-    
-    // Update table detail_permintaan
-    await conn.raw('UPDATE opr_detail_permintaan_chemical...');
-    
-    // Update table permintaan
-    await conn.raw('UPDATE opr_permintaan_chemical...');
-  }
-}
+├─ cari-permintaan-chemical.routes.ts
+├─ queries/
+│  └─ cari-permintaan-chemical.queries.ts  # SELECT queries
+├─ repo/
+│  └─ cari-permintaan-chemical.repo.ts     # INSERT/UPDATE/DELETE
+└─ domain/
+   └─ cari-permintaan-chemical.domain.ts   # Business rules
 ```
 
 ### Contoh 4: Fitur Kompleks (Full Layer)
-Untuk fitur yang sangat kompleks dengan multiple sub-logic:
+Untuk fitur yang sangat kompleks dengan orchestration:
 ```
-cari-permintaan-chemical/
-├─ cari-permintaan-chemical.controller.ts
-├─ cari-permintaan-chemical.repo.ts
-├─ cari-permintaan-chemical.request.ts
-├─ cari-permintaan-chemical.routes.ts
-└─ services/                              # Sub-services
-   ├─ cari-permintaan-chemical.service.ts
-   └─ scan-pallet.service.ts
+auth/
+├─ auth.controller.ts
+├─ auth.request.ts
+├─ auth.routes.ts
+├─ domain/
+│  └─ auth.domain.ts
+├─ queries/
+│  └─ auth.queries.ts
+├─ repo/
+│  └─ auth.repo.ts
+├─ use-case/
+│  ├─ login.use-case.ts       # Flow orchestration
+│  └─ logout.use-case.ts
+├─ service/
+│  └─ auth.service.ts         # External service calls (optional)
+├─ helper/
+│  └─ auth.helper.ts          # Utility functions (optional)
+└─ __tests__/
+   └─ domain/
+      └─ auth.domain.spec.ts
 ```
+
+**📚 Template Lengkap dan Contoh Implementasi:**  
+Lihat [Cursor Rules - Boilerplate](./.cursor/rules/boilerplate.mdc) untuk template kode lengkap setiap layer.
 
 ### Contoh 5: Domain dengan Multiple Fitur
 Organisasi nested untuk fitur yang saling berhubungan:
@@ -516,112 +463,21 @@ export const processScanPallet = async (data: any) => {
 
 ## 🎯 Best Practices
 
-### 1. **Kapan Menggunakan Service Layer?**
-✅ Gunakan service ketika:
-- Business logic kompleks
-- Perlu koordinasi multiple repositories
-- Logic dipakai di multiple controllers
-- Ada proses orchestration yang rumit
+### Poin Utama
 
-❌ Tidak perlu service ketika:
-- Logic sederhana
-- Hanya simple CRUD
-- Controller bisa handle langsung
+1. **Naming Conventions** - `kebab-case` untuk file/folder, `PascalCase` untuk class
+2. **Database Migrations** - `PB-x.x.x.sql` untuk product backlog, `YYYYMMDDHHmmss.sql` untuk production issue
+3. **Layer Responsibilities** - Domain untuk business rules, Queries untuk SELECT, Repo untuk write operations
+4. **Testing** - Unit test wajib untuk domain dan helper layer
+5. **Error Handling** - Tidak boleh try-catch di layer tertentu, error handling di requestHandler middleware
+6. **Module Alias** - Gunakan `@/` untuk import yang lebih clean
 
-### 2. **Kapan Menggunakan Repository Layer?**
-✅ Gunakan repository ketika:
-- Query yang MENGUBAH data (INSERT, UPDATE, DELETE)
-- Proses mutasi data dalam satu domain/proses bisnis
-- Query yang reusable untuk mutasi data
-- Perlu transaction management untuk write operations
-- Abstraksi untuk operasi database yang kompleks
-- Operasi melibatkan multiple tables dalam satu proses
-
-❌ Tidak perlu repository ketika:
-- Hanya query SELECT (taruh di service)
-- Query SELECT yang reusable (tetap di service)
-- Query sederhana dan hanya dipakai 1x
-- Simple read operations
-
-**Catatan Penting:**
-- Repository BUKAN per-tabel, tapi per-domain/proses bisnis
-- Satu repository bisa berisi operasi ke multiple tables
-- Fokus pada proses mutasi data, bukan struktur tabel
-
-### 3. **Shared vs Helpers**
-**Shared**: Business logic yang reusable
-```typescript
-// shared/validasi-scan/validasi-scan.service.ts
-export const validasiScanPallet = async (barcode: string) => {
-  // Business logic untuk validasi scan
-  // Cek apakah pallet valid, status, dll
-};
-```
-
-**Helpers**: Utility function general
-```typescript
-// libs/helpers/formatDate.ts
-export const formatDate = (date: Date, format: string) => {
-  // Format date tanpa business logic
-  return moment(date).format(format);
-};
-```
-
-### 4. **Organisasi Domain**
-Kelompokkan fitur berdasarkan domain bisnis, bukan technical layer:
-```
-✅ Good:
-pemartaian-chemical/
-├─ pemartaian-pallet-kosong/
-├─ penyimpanan-kontainer/
-└─ penyimpanan-pallet-ke-area-mesin/
-
-❌ Bad:
-controllers/
-services/
-repositories/
-```
-
-### 5. **Module Alias**
-Gunakan module alias untuk import yang lebih clean:
-```typescript
-// ✅ Good
-import mysqlConnection from '@/libs/config/mysqlConnection';
-import CariPermintaanRepo from './cari-permintaan.repo';
-import BaseRepository from '@/libs/BaseRepository';
-import { MySqlResultSetHeader } from '@knittotextile/knitto-mysql/dist/libs/MySqlConnector';
-
-// ❌ Bad
-import mysqlConnection from '../../../libs/config/mysqlConnection';
-```
-
-### 6. **Repository Pattern Best Practices**
-```typescript
-// ✅ Good - Class extends BaseRepository
-export default class CariPermintaanRepo extends BaseRepository {
-  async insertData(data: any) {
-    const conn = this.getConnection();
-    return await conn.raw('INSERT INTO...');
-  }
-}
-
-// Penggunaan
-const repo = new CariPermintaanRepo();
-await repo.insertData(data);
-
-// Dengan transaction
-const repoWithTrx = new CariPermintaanRepo(connection);
-await repoWithTrx.insertData(data);
-
-// ❌ Bad - Direct export instance
-export default new CariPermintaanRepo();
-
-// ❌ Bad - Repository untuk SELECT query
-async getDataList() {
-  return await this.getConnection().raw('SELECT...');
-}
-// SELECT queries harus langsung di controller/service
-```
+**📚 Detail Lengkap Best Practices:**  
+Lihat [Cursor Rules - Boilerplate](./.cursor/rules/boilerplate.mdc) untuk:
+- Decision guide (kapan menggunakan layer apa)
+- Template kode lengkap
+- Best practices detail
+- Contoh implementasi lengkap
 
 ---
 

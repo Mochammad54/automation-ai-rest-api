@@ -195,12 +195,12 @@ rest-boilerplate-ts/
 │   │   │           ├── [feature].controller.ts
 │   │   │           ├── [feature].request.ts
 │   │   │           ├── [feature].routes.ts
-│   │   │           ├── domain/          # Business rules (unit test)
+│   │   │           ├── domain/          # Business rules (unit test wajib)
 │   │   │           ├── queries/         # SELECT queries
 │   │   │           ├── repo/            # INSERT/UPDATE/DELETE
 │   │   │           ├── use-case/        # Flow orchestration (optional)
 │   │   │           ├── service/         # External service calls
-│   │   │           ├── helper/          # Utility functions (unit test)
+│   │   │           ├── helper/          # Utility functions (unit test wajib)
 │   │   │           └── __tests__/       # Unit tests
 │   │   ├── background/    # Background jobs
 │   │   ├── messageBroker/ # Message queue
@@ -217,11 +217,13 @@ rest-boilerplate-ts/
 │   └── static/            # Static files
 ├── tests/                 # Test files
 └── .cursor/
-    └── rules/             # Cursor AI rules
+    └── rules/             # Cursor AI rules (source of truth)
 
 ```
 
-**📚 Dokumentasi Lengkap:** [Struktur Project.md](./Struktur%20Project.md)
+**📚 Dokumentasi Lengkap:**
+- **Detail Struktur & Layer Responsibilities:** [Cursor Rules - Boilerplate](./.cursor/rules/boilerplate.mdc)
+- **Struktur Project Overview:** [Struktur Project.md](./Struktur%20Project.md)
 
 ---
 
@@ -368,38 +370,22 @@ Workflow untuk deployment ke production:
 
 ## 🎨 Best Practices
 
-### 1. Naming Conventions
-- **Files & Folders**: `kebab-case`
-- **Classes**: `PascalCase`
-- **Functions & Variables**: `camelCase`
-- **Constants**: `UPPER_SNAKE_CASE`
+### Poin Utama
 
-### 2. Database Migrations
-- **Product Backlog**: `PB-x.x.x.sql` (contoh: `PB-1.2.3.sql`)
-- **Production Issue**: `YYYYMMDDHHmmss.sql` (contoh: `20240121143000.sql`)
+1. **Naming Conventions** - `kebab-case` untuk file/folder, `PascalCase` untuk class, `camelCase` untuk function/variable
+2. **Database Migrations** - `PB-x.x.x.sql` untuk product backlog, `YYYYMMDDHHmmss.sql` untuk production issue
+3. **Layer Responsibilities** - Domain untuk business rules, Queries untuk SELECT, Repo untuk write operations, Use-case untuk orchestration
+4. **Error Handling** - Gunakan exception classes dari `knitto-core-backend`, tidak boleh try-catch di layer tertentu
+5. **Logging** - Structured logging dengan context object
+6. **Security** - Parameterized queries, validasi input dengan Valibot
+7. **Testing** - Unit test wajib untuk domain dan helper layer
 
-### 3. Repository Pattern
-- Repository **HANYA** untuk write operations (INSERT, UPDATE, DELETE)
-- Query SELECT langsung di controller/service
-- Repository mencerminkan proses bisnis, bukan per-tabel
-
-### 4. Error Handling
-- Gunakan exception classes dari `knitto-core-backend`
-- Selalu berikan context object untuk debugging
-- Jangan gunakan generic `Error` class
-
-### 5. Logging
-- Structured logging dengan context object
-- Gunakan level yang tepat (debug, info, warning, error)
-- Jangan log sensitive data
-
-### 6. Security
-- WAJIB gunakan parameterized queries
-- Validasi semua input dengan Valibot
-- Keep transactions short
-- Jangan expose error details di production
-
-**📚 Dokumentasi Lengkap:** Lihat [Cursor Rules](./.cursor/rules/) untuk guidelines detail
+**📚 Detail Lengkap:** Lihat [Cursor Rules - Boilerplate](./.cursor/rules/boilerplate.mdc) untuk:
+- Layer responsibilities detail
+- Template kode untuk setiap layer
+- Decision guide (kapan menggunakan layer apa)
+- Best practices lengkap
+- Contoh implementasi
 
 ---
 
