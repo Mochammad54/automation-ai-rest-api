@@ -12,8 +12,8 @@ importers:
         specifier: ~0.3.0
         version: 0.3.0
       '@knittotextile/knitto-http':
-        specifier: ~0.2.0
-        version: 0.2.0(@knittotextile/knitto-core-backend@0.3.0)(valibot@1.2.0(typescript@5.5.4))
+        specifier: ~0.2.1
+        version: 0.2.1(@knittotextile/knitto-core-backend@0.3.0)(valibot@1.2.0(typescript@5.5.4))
       '@knittotextile/knitto-mysql':
         specifier: ~0.2.0
         version: 0.2.0(@knittotextile/knitto-core-backend@0.3.0)
@@ -669,8 +669,8 @@ packages:
     resolution: {integrity: sha512-ivfqmGIpdItzH4E/WGMAs9rbxjW6MHt31j7MwHy1RqR4l2uDLrssivqRSSd0ziBevOhU2kAKocexXkspU/+gcw==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-core-backend/0.3.0/5d3be6836fc5101ad877c7e8f89a81b8b3b4a760}
     engines: {node: '>=20'}
 
-  '@knittotextile/knitto-http@0.2.0':
-    resolution: {integrity: sha512-wqATqg0kHbYLKz83J7sU5hK1EsD4Q2P/rZgliIIQK2PQ8JGOtxVQ1BgBYbldSMUZKRHlacsjzezzloI4iUQskQ==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-http/0.2.0/705eed2f0c8dc4b139ed5f9a0d51b52cbcee3506}
+  '@knittotextile/knitto-http@0.2.1':
+    resolution: {integrity: sha512-utDow22H7+U+puNlXTQ2+qNbOt+B/ghulnRMm7ygl4mvFh4gwbKJFvJiX1PEavXxIeqME9XTl+Tb2RfM1WKX3Q==, tarball: https://npm.pkg.github.com/download/@knittotextile/knitto-http/0.2.1/dbabdb6956f5953c46337dbce3831f901ce43199}
     engines: {node: '>=20'}
     peerDependencies:
       '@knittotextile/knitto-core-backend': ^0.3.0
@@ -3315,7 +3315,7 @@ snapshots:
       pino: 10.3.1
       tslib: 2.6.2
 
-  '@knittotextile/knitto-http@0.2.0(@knittotextile/knitto-core-backend@0.3.0)(valibot@1.2.0(typescript@5.5.4))':
+  '@knittotextile/knitto-http@0.2.1(@knittotextile/knitto-core-backend@0.3.0)(valibot@1.2.0(typescript@5.5.4))':
     dependencies:
       '@knittotextile/knitto-core-backend': 0.3.0
       '@types/body-parser': 1.19.6
