@@ -112,18 +112,15 @@ export default class GracefulShutdown {
 	 * @private
 	 */
 	private setupSignalHandlers() {
-		process.on('SIGINT', async () => await this.shutdown('SIGINT'));
-		process.on('SIGTERM', async () => await this.shutdown('SIGTERM'));
-
-		if (process.stdin.isTTY) {
-			process.stdin.setRawMode(true);
-			process.stdin.resume();
-			process.stdin.on('data', (key) => {
-				if (key.toString() === '\u0003') {
-					process.emit('SIGINT');
-				}
+		const shutdownHandler = (signal: string) => () => {
+			this.shutdown(signal).catch((err) => {
+				logger.error(`Error during shutdown for ${signal}:`, err);
+				process.exit(1);
 			});
-		}
+		};
+
+		process.once('SIGINT', shutdownHandler('SIGINT'));
+		process.once('SIGTERM', shutdownHandler('SIGTERM'));
 	}
 
 	/**
