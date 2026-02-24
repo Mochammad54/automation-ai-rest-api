@@ -114,7 +114,7 @@ export default class GracefulShutdown {
 	private setupSignalHandlers() {
 		const shutdownHandler = (signal: string) => () => {
 			this.shutdown(signal).catch((err) => {
-				logger.error(`Error during shutdown for ${signal}:`, err);
+				logger.error({ err, signal }, 'Error during shutdown');
 				process.exit(1);
 			});
 		};

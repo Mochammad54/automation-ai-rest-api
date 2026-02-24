@@ -236,7 +236,6 @@ export default [
 			'computed-property-spacing': ['error', 'never'],
 			'func-call-spacing': ['error', 'never'],
 			'key-spacing': ['error', { beforeColon: false, afterColon: true }],
-			'linebreak-style': ['error', 'unix'],
 			'max-len': ['error', {
 				code: 300,
 				tabWidth: 4,
