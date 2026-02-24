@@ -1,0 +1,467 @@
+---
+description: Knitto RabbitMQ Library - Best Practices dan Guidelines
+globs:
+  - "**/*.ts"
+  - "**/*.js"
+alwaysApply: true
+---
+
+# @knittotextile/knitto-rabbitmq
+
+Standard library untuk RabbitMQ pada Node.js versi 20+. Library ini menyediakan wrapper yang mudah digunakan untuk publish/subscribe messages dengan RabbitMQ, termasuk fitur retry mechanism, dead letter queue, dan connection management otomatis.
+
+## 📖 Dokumentasi Lengkap
+
+**Untuk API reference lengkap, lihat:**
+- README: `node_modules/@knittotextile/knitto-rabbitmq/README.md`
+- Repository: https://github.com/knittotextile/knitto-rabbitmq
+
+File ini HANYA berisi best practices dan guidelines penggunaan dalam context boilerplate.
+
+## 📦 Package yang Tersedia
+
+```typescript
+import KnittoRabbitMQ from '@knittotextile/knitto-rabbitmq';
+import { rabbitSubscribers } from '@knittotextile/knitto-rabbitmq/dist/rabbit-subscriber';
+```
+
+**Peer Dependencies:**
+- `@knittotextile/knitto-core-backend@^0.3.0` (untuk logger)
+
+## 🎯 Best Practices Penggunaan
+
+### 1. Connection Management - WAJIB Singleton
+
+```typescript
+// ✅ GOOD - Satu instance global di config
+// src/libs/config/rabbitConnection.ts
+import KnittoRabbitMQ from '@knittotextile/knitto-rabbitmq';
+import { rabbitMQConfig } from '.';
+
+const rabbitConnection = new KnittoRabbitMQ({
+  connectionName: 'rabbit-connection',
+  url: rabbitMQConfig.EXCHANGE,
+  timeout: 5000, // optional, default 5000ms
+  poolConfig: { // optional
+    max: 500,    // default 500
+    min: 10,     // default 10
+  },
+  defaultMaxRetry: 5, // optional, default 5
+});
+
+await rabbitConnection.init();
+
+export default rabbitConnection;
+
+// ❌ BAD - Jangan buat instance baru di setiap file
+const rabbit = new KnittoRabbitMQ(config); // JANGAN!
+```
+
+### 2. Initialize Connection - WAJIB Panggil init()
+
+```typescript
+// ✅ GOOD - Initialize sebelum menggunakan
+import rabbitConnection from '@/libs/config/rabbitConnection';
+
+async function startMessageBroker() {
+  await rabbitConnection.init();
+  await rabbitConnection.subscribe(path.join(__dirname, './subscribers'));
+}
+
+// ❌ BAD - Langsung subscribe tanpa init
+await rabbitConnection.subscribe(path); // Error!
+```
+
+### 3. Publishing Messages - Gunakan Format yang Konsisten
+
+```typescript
+// ✅ GOOD - Basic publish
+import rabbitConnection from '@/libs/config/rabbitConnection';
+import { rabbitMQConfig } from '@/libs/config';
+
+await rabbitConnection.publishMessage(
+  { id: 1, name: 'Product A' },
+  {
+    exchangeName: rabbitMQConfig.EXCHANGE,
+    routingKey: 'product.created',
+    meta: { source: 'api' } // optional metadata
+  }
+);
+
+// ✅ GOOD - Publish dengan priority
+await rabbitConnection.publishMessage(
+  { id: 1, name: 'Urgent Order' },
+  {
+    exchangeName: rabbitMQConfig.EXCHANGE,
+    routingKey: 'order.urgent',
+    priority: 10, // 1-255, higher number = higher priority
+  }
+);
+
+// ✅ GOOD - Publish dengan expiration
+await rabbitConnection.publishMessage(
+  { id: 1, name: 'Temporary Data' },
+  {
+    exchangeName: rabbitMQConfig.EXCHANGE,
+    routingKey: 'data.temp',
+    expiration: 60000, // Message expires after 60 seconds (in milliseconds)
+  }
+);
+
+// ✅ GOOD - Batch publishing untuk multiple messages
+const results = await rabbitConnection.publishBatch([
+  {
+    message: { id: 1, name: 'Product A' },
+    cfg: {
+      exchangeName: rabbitMQConfig.EXCHANGE,
+      routingKey: 'product.created',
+    },
+  },
+  {
+    message: { id: 2, name: 'Product B' },
+    cfg: {
+      exchangeName: rabbitMQConfig.EXCHANGE,
+      routingKey: 'product.created',
+      priority: 5,
+    },
+  },
+]);
+
+// ❌ BAD - Publish tanpa error handling
+await rabbitConnection.publishMessage(data, config); // Tidak ada try-catch
+```
+
+### 4. Subscribing to Messages - WAJIB Format yang Benar
+
+```typescript
+// ✅ GOOD - Create subscriber file
+// src/app/messageBroker/subscribers/product.subscriber.ts
+import { rabbitSubscribers } from '@knittotextile/knitto-rabbitmq/dist/rabbit-subscriber';
+import { rabbitMQConfig } from '@/libs/config';
+import { logger } from '@knittotextile/knitto-core-backend';
+
+const subscriber = rabbitSubscribers();
+
+// Single routing key
+subscriber.add(
+  {
+    exchangeName: rabbitMQConfig.EXCHANGE,
+    queue: 'PRODUCT_QUEUE',
+    routingKey: 'product.created',
+    prefetch: 1,        // optional, default: 1
+    maxRetry: 5,        // optional, default: 5
+  },
+  async (msg, rawMsg) => {
+    logger.info({ event: msg.meta.event, data: msg.data }, 'Processing product');
+    // Process message
+    await processProduct(msg.data);
+  }
+);
+
+// Multiple routing keys
+subscriber.add(
+  {
+    exchangeName: rabbitMQConfig.EXCHANGE,
+    queue: 'PRODUCT_QUEUE',
+    routingKey: ['product.created', 'product.updated'],
+    prefetch: 10,
+    maxRetry: 3,
+  },
+  async (msg, rawMsg) => {
+    logger.info({ event: msg.meta.event }, 'Product event received');
+    await handleProductEvent(msg);
+  }
+);
+
+// Wildcard routing keys
+subscriber.add(
+  {
+    exchangeName: rabbitMQConfig.EXCHANGE,
+    queue: 'ORDER_QUEUE',
+    routingKey: 'order.*.success', // Matches: order.payment.success, order.shipping.success
+    prefetch: 5,
+  },
+  async (msg, rawMsg) => {
+    const routingKey = rawMsg.fields.routingKey;
+    logger.info({ routingKey }, 'Order success event');
+    await handleOrderSuccess(msg);
+  }
+);
+
+export default subscriber;
+
+// ❌ BAD - Handler tanpa error handling
+subscriber.add(config, async (msg) => {
+  await processMessage(msg.data); // Jika error, akan di-retry otomatis
+  // Tapi lebih baik throw error eksplisit untuk retry mechanism
+});
+```
+
+### 5. Error Handling - WAJIB Throw Error untuk Retry
+
+```typescript
+// ✅ GOOD - Throw error untuk trigger retry mechanism
+subscriber.add(
+  { exchangeName, queue, routingKey },
+  async (msg) => {
+    try {
+      await processMessage(msg.data);
+    } catch (error) {
+      logger.error({ err: error, event: msg.meta.event }, 'Failed to process message');
+      throw error; // Throw untuk trigger retry
+    }
+  }
+);
+
+// ✅ GOOD - Publish dengan error handling
+import { logger } from '@knittotextile/knitto-core-backend';
+
+async function sendLogs(message: listenerQueue.EventMessageData) {
+  try {
+    await rabbitConnection.publishMessage(message, {
+      exchangeName: rabbitMQConfig.EXCHANGE,
+      routingKey: message.eventName
+    });
+  } catch (err) {
+    logger.error({ err }, 'Failed to publish message');
+    throw err;
+  }
+}
+
+// ❌ BAD - Catch error tanpa handle atau re-throw
+subscriber.add(config, async (msg) => {
+  try {
+    await processMessage(msg.data);
+  } catch (error) {
+    logger.error({ err: error }, 'Error'); // Error hilang, tidak di-retry
+  }
+});
+```
+
+### 6. Graceful Shutdown - WAJIB untuk Production
+
+```typescript
+// ✅ GOOD - Graceful shutdown
+import rabbitConnection from '@/libs/config/rabbitConnection';
+
+process.on('SIGTERM', async () => {
+  logger.info('Shutting down...');
+  await rabbitConnection.shutdown(10000); // Timeout 10 seconds
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  logger.info('Shutting down...');
+  await rabbitConnection.shutdown(10000);
+  process.exit(0);
+});
+
+// ❌ BAD - Langsung exit tanpa shutdown
+process.on('SIGTERM', () => {
+  process.exit(0); // Messages mungkin hilang
+});
+```
+
+### 7. Health Check - Untuk Monitoring
+
+```typescript
+// ✅ GOOD - Health check untuk monitoring
+import rabbitConnection from '@/libs/config/rabbitConnection';
+
+const health = rabbitConnection.healthCheck();
+
+logger.info({
+  connected: health.connected,
+  channelPool: health.channelPool,
+  activeConsumers: health.activeConsumers,
+  uptime: health.uptime
+}, 'RabbitMQ health check');
+```
+
+## 🚫 Yang HARUS Dihindari
+
+### 1. ❌ Jangan Buat Multiple Connection Instances
+
+```typescript
+// BAD
+import KnittoRabbitMQ from '@knittotextile/knitto-rabbitmq';
+
+const rabbit1 = new KnittoRabbitMQ(config); // ❌
+const rabbit2 = new KnittoRabbitMQ(config); // ❌
+
+// GOOD
+import rabbitConnection from '@/libs/config/rabbitConnection'; // ✅
+```
+
+### 2. ❌ Jangan Subscribe Tanpa Init
+
+```typescript
+// BAD
+const rabbit = new KnittoRabbitMQ(config);
+await rabbit.subscribe(path); // ❌ Error: belum init
+
+// GOOD
+const rabbit = new KnittoRabbitMQ(config);
+await rabbit.init(); // ✅
+await rabbit.subscribe(path);
+```
+
+### 3. ❌ Jangan Catch Error Tanpa Re-throw di Handler
+
+```typescript
+// BAD - Error tidak di-retry
+subscriber.add(config, async (msg) => {
+  try {
+    await processMessage(msg.data);
+  } catch (error) {
+    logger.error({ err: error }, 'Error'); // Error hilang
+  }
+});
+
+// GOOD - Throw error untuk retry
+subscriber.add(config, async (msg) => {
+  try {
+    await processMessage(msg.data);
+  } catch (error) {
+    logger.error({ err: error }, 'Error');
+    throw error; // ✅ Trigger retry mechanism
+  }
+});
+```
+
+### 4. ❌ Jangan Langsung Exit Tanpa Shutdown
+
+```typescript
+// BAD
+process.on('SIGTERM', () => {
+  process.exit(0); // ❌ Messages mungkin hilang
+});
+
+// GOOD
+process.on('SIGTERM', async () => {
+  await rabbitConnection.shutdown(10000); // ✅
+  process.exit(0);
+});
+```
+
+## 📝 Contoh Implementation Pattern
+
+### Publisher Pattern
+
+```typescript
+// src/app/messageBroker/publishers/sendLogs.publisher.ts
+import { rabbitMQConfig } from '@/libs/config';
+import { logger } from '@knittotextile/knitto-core-backend';
+import rabbitConnection from '@/libs/config/rabbitConnection';
+
+async function sendLogs(message: listenerQueue.EventMessageData) {
+  try {
+    await rabbitConnection.publishMessage(message, {
+      exchangeName: rabbitMQConfig.EXCHANGE,
+      routingKey: message.eventName,
+      meta: { source: 'api' } // optional
+    });
+  } catch (err) {
+    logger.error({ err, eventName: message.eventName }, 'Failed to publish message');
+    throw err;
+  }
+}
+
+export default sendLogs;
+```
+
+### Subscriber Pattern
+
+```typescript
+// src/app/messageBroker/subscribers/listenLogs.subscriber.ts
+import { logger } from '@knittotextile/knitto-core-backend';
+import { rabbitSubscribers } from '@knittotextile/knitto-rabbitmq/dist/rabbit-subscriber';
+import { rabbitMQConfig } from '@/libs/config';
+
+const queueName = 'backendLogs';
+
+const listenLogs = rabbitSubscribers();
+
+listenLogs.add({
+  exchangeName: rabbitMQConfig.EXCHANGE,
+  queue: queueName,
+  routingKey: 'user.created',
+  prefetch: 1,
+  maxRetry: 5
+}, async (msg) => {
+  logger.info({ event: msg.meta.event, data: msg.data }, 'Received message');
+  // Process message
+  await processLog(msg.data);
+});
+
+export default listenLogs;
+```
+
+### Message Broker Setup Pattern
+
+```typescript
+// src/app/messageBroker/index.ts
+import { logger } from '@knittotextile/knitto-core-backend';
+import rabbitConnection from '@/libs/config/rabbitConnection';
+import path from 'path';
+
+async function listener() {
+  try {
+    await rabbitConnection.subscribe(path.join(__dirname, './subscribers'));
+    logger.info('Message broker subscribers registered');
+  } catch (err) {
+    logger.error({ err }, 'RabbitMQ Apps Error');
+    throw err;
+  }
+}
+
+export default listener;
+```
+
+### Connection Config Pattern
+
+```typescript
+// src/libs/config/rabbitConnection.ts
+import KnittoRabbitMQ from '@knittotextile/knitto-rabbitmq';
+import { rabbitMQConfig } from '.';
+
+const rabbitConnection = new KnittoRabbitMQ({
+  connectionName: 'rabbit-connection',
+  url: rabbitMQConfig.EXCHANGE,
+  timeout: 5000,
+  poolConfig: {
+    max: 500,
+    min: 10,
+  },
+  defaultMaxRetry: 5,
+});
+
+export default rabbitConnection;
+```
+
+## 🔧 Environment Variables
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `RABBITMQ_URL` | RabbitMQ connection URL | `amqp://localhost:5672/` |
+| `RABBITMQ_EXCHANGE` | Default exchange name | `KNITTO_PUSAT` |
+
+## 📊 Best Practices Summary
+
+1. **Always call `init()` before using** - Initialize connection sebelum publish/subscribe
+2. **Use graceful shutdown** - Call `shutdown()` saat aplikasi akan exit
+3. **Handle errors in handlers** - Throw error jika message processing gagal untuk trigger retry
+4. **Set appropriate prefetch** - Sesuaikan dengan processing time untuk optimal throughput
+5. **Use message priority wisely** - Higher priority messages akan diproses lebih dulu
+6. **Monitor health check** - Gunakan health check untuk monitoring
+7. **Use batch publishing** - Untuk publish multiple messages sekaligus
+8. **Singleton connection** - Gunakan satu instance connection global
+
+---
+
+**📚 Detail Lengkap:** Lihat `node_modules/@knittotextile/knitto-rabbitmq/README.md`
+**🔗 Repository:** https://github.com/knittotextile/knitto-rabbitmq
+
+---
+
+**Referensi:** https://github.com/knittotextile/knitto-rabbitmq
