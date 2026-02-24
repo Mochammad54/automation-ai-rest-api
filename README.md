@@ -190,6 +190,18 @@ rest-boilerplate-ts/
 ├── src/
 │   ├── app/
 │   │   ├── http/          # REST API endpoints
+│   │   │   └── [domain]/
+│   │   │       └── [feature]/
+│   │   │           ├── [feature].controller.ts
+│   │   │           ├── [feature].request.ts
+│   │   │           ├── [feature].routes.ts
+│   │   │           ├── domain/          # Business rules (unit test)
+│   │   │           ├── queries/         # SELECT queries
+│   │   │           ├── repo/            # INSERT/UPDATE/DELETE
+│   │   │           ├── use-case/        # Flow orchestration (optional)
+│   │   │           ├── service/         # External service calls
+│   │   │           ├── helper/          # Utility functions (unit test)
+│   │   │           └── __tests__/       # Unit tests
 │   │   ├── background/    # Background jobs
 │   │   ├── messageBroker/ # Message queue
 │   │   └── ws/            # WebSocket

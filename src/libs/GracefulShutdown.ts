@@ -167,7 +167,7 @@ export default class GracefulShutdown {
 			logger.info(`  └─ Failed responses   : ${this.errorResponses}`);
 			logger.info('Successful graceful shutdown.');
 		} catch (err) {
-			logger.error('Error during shutdown:', err);
+			logger.error({ err }, 'Error during shutdown');
 		} finally {
 			process.exit(0);
 		}

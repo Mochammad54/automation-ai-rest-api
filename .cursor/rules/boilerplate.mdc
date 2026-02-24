@@ -24,40 +24,88 @@ Anda adalah AI assistant yang membantu development menggunakan Knitto Backend Bo
 src/app/http/
 ├─ [nama-domain]/           # Domain atau modul fitur
 │  └─ [nama-fitur]/         # Fitur spesifik
-│     ├─ [nama-fitur].controller.ts
-│     ├─ [nama-fitur].service.ts    # Optional
-│     ├─ [nama-fitur].repo.ts       # Optional
-│     ├─ [nama-fitur].request.ts
-│     ├─ [nama-fitur].routes.ts
-│     ├─ [nama-fitur].spec.ts
-│     └─ services/                  # Optional, untuk sub-services
+│     ├─ [nama-fitur].controller.ts    # HTTP request/response handler
+│     ├─ [nama-fitur].request.ts        # Validation schema
+│     ├─ [nama-fitur].routes.ts        # Route definitions
+│     ├─ domain/                       # Aturan bisnis (unit test)
+│     │   └─ *.domain.ts
+│     ├─ queries/                      # SELECT queries (integration test)
+│     │   └─ *.queries.ts
+│     ├─ repo/                         # INSERT/UPDATE/DELETE (integration test)
+│     │   └─ *.repo.ts
+│     ├─ use-case/                     # Orkestrasi flow aplikasi (OPTIONAL)
+│     │   └─ *.use-case.ts
+│     ├─ service/                      # External service calls (integration test)
+│     │   └─ *.service.ts
+│     ├─ helper/                       # Helper functions tanpa business logic (unit test)
+│     │   └─ *.helper.ts
+│     └─ __tests__/                    # Unit tests (WAJIB untuk domain dan helper)
+│        ├─ domain/
+│        │   └─ *.domain.spec.ts      # WAJIB unit test untuk domain
+│        └─ helper/
+│            └─ *.helper.spec.ts      # WAJIB unit test untuk helper
 ```
 
 ### Layer Responsibilities
 
 **Controller** (`*.controller.ts`)
-- HANYA handle HTTP request/response
+- Handle HTTP request/response
 - Validasi input via request validator
-- Call service/repo untuk business logic
+- **Simple flow**: Bisa langsung handle di controller (query langsung, tanpa orchestration kompleks)
+- **Complex flow**: Call use-case untuk orchestration
 - Format response ke client
-- TIDAK boleh ada business logic kompleks di sini
+- TIDAK ada business logic kompleks
 
-**Service** (`*.service.ts`) - OPTIONAL
-- Business logic dan orchestration
-- Koordinasi multiple repositories
-- HANYA buat jika logic kompleks
-- JANGAN buat untuk simple CRUD
+**Domain** (`domain/*.domain.ts`)
+- **Aturan bisnis murni** (business rules)
+- Pure functions yang bisa di unit test
+- Tidak ada side effects (I/O, database, external calls)
+- Contoh: validasi bisnis, transformasi data, kalkulasi
+- **WAJIB ada unit test** di `__tests__/domain/*.domain.spec.ts`
+- **TIDAK BOLEH ada try-catch** - error harus di-throw, error handling dilakukan oleh requestHandler middleware
 
-**Repository** (`*.repo.ts`) - OPTIONAL
-- Data access layer untuk mutasi data
-- HANYA untuk query yang MENGUBAH data (INSERT, UPDATE, DELETE)
-- Query SELECT yang reusable cukup di service saja
+**Queries** (`queries/*.queries.ts`)
+- **Query SELECT/get data** dari database
+- Harus ramah untuk integration test (mockable)
+- Bisa menggunakan mysqlConnection.raw() atau rawQuery()
+- Return data, tidak mengubah state
+- **TIDAK BOLEH ada try-catch** - error harus di-throw, error handling dilakukan oleh requestHandler middleware
+
+**Repository** (`repo/*.repo.ts`) - OPTIONAL
+- **Query untuk perubahan state** (INSERT, UPDATE, DELETE)
+- Harus ramah untuk integration test
+- **DISARANKAN** extend BaseRepository (tidak wajib)
+- Support transaction via constructor jika extend BaseRepository
 - Satu repo mencerminkan proses mutasi data dalam satu domain, BUKAN satu tabel
 - Bisa berisi operasi ke multiple tables dalam satu proses bisnis
-- WAJIB extend dari BaseRepository
 - Class-based pattern, bukan instance
-- Gunakan `this.getConnection()` untuk akses database
-- Constructor menerima optional connection untuk transaction support
+- Gunakan `this.getConnection()` untuk akses database jika extend BaseRepository
+- **TIDAK BOLEH ada try-catch** - error harus di-throw, error handling dilakukan oleh requestHandler middleware
+
+**Use-Case** (`use-case/*.use-case.ts`) - OPTIONAL
+- **Orkestrasi flow aplikasi**
+- Koordinasi antara domain, queries, repo, service
+- Bisa memanggil multiple layer
+- Handle business flow yang kompleks
+- **TIDAK WAJIB** - hanya untuk flow yang kompleks
+- Jika simple, langsung handle di controller
+- **WAJIB menggunakan ctx style** untuk argumen
+- **ctx WAJIB membawa req object** (contoh: `{ req, userId, data }`)
+- **TIDAK BOLEH ada try-catch** - error harus di-throw, error handling dilakukan oleh requestHandler middleware
+
+**Service** (`service/*.service.ts`) - OPTIONAL
+- **Code yang berhubungan dengan external service**
+- API calls ke external services
+- Harus ramah untuk integration test (mockable)
+- Contoh: payment gateway, email service, third-party API
+
+**Helper** (`helper/*.helper.ts`) - OPTIONAL
+- **Code pembantu tanpa aturan bisnis**
+- Pure utility functions
+- Harus bisa di unit test
+- Contoh: format data, transform string, utility calculations
+- **WAJIB ada unit test** di `__tests__/helper/*.helper.spec.ts`
+- **TIDAK BOLEH ada try-catch** - error harus di-throw, error handling dilakukan oleh requestHandler middleware
 
 **Request** (`*.request.ts`)
 - Schema validasi menggunakan Valibot
@@ -103,11 +151,16 @@ src/app/http/
 ### Pattern Penamaan File
 ```
 [nama-fitur].controller.ts
-[nama-fitur].service.ts
-[nama-fitur].repo.ts
 [nama-fitur].request.ts
 [nama-fitur].routes.ts
-[nama-fitur].spec.ts
+domain/*.domain.ts
+queries/*.queries.ts
+repo/*.repo.ts
+use-case/*.use-case.ts
+service/*.service.ts
+helper/*.helper.ts
+__tests__/domain/*.domain.spec.ts
+__tests__/helper/*.helper.spec.ts
 ```
 
 ### Database Migration Files
@@ -124,44 +177,44 @@ src/app/http/
 ```typescript
 import { TRequestFunction } from '@knittotextile/knitto-http';
 import { TNamaValidation } from './[nama-fitur].request';
-import mysqlConnection from '@/libs/config/mysqlConnection';
+import * as queries from './queries/[nama-fitur].queries';
+import * as useCase from './use-case/[nama-fitur].use-case';
+import NamaRepo from './repo/[nama-fitur].repo';
 
-// Simple - Query SELECT langsung tanpa repo
-export const listData: TRequestFunction = async (req) => {
-  const result = await mysqlConnection.raw<any[]>(
-    'SELECT * FROM table_name WHERE status = ?',
-    ['active']
-  );
+// Simple - Query langsung di controller (tidak perlu use-case)
+export const getUserById: TRequestFunction = async (req) => {
+  const { id } = req.params;
+  const user = await queries.getUserById(id);
+  
+  if (!user) {
+    throw new NotFoundException('User tidak ditemukan', { userId: id });
+  }
 
   return {
     message: 'Success',
-    data: result
+    result: user
   };
 };
 
-// Dengan Repository untuk write operations
+// Complex - Call use-case untuk orchestration
+export const processOrder: TRequestFunction = async (req) => {
+  const data = req.body as TNamaValidation;
+  const result = await useCase.processOrderUseCase({ req, orderData: data });
+  
+  return {
+    message: 'Order berhasil diproses',
+    result
+  };
+};
+
+// Write operation dengan repository
 export const createData: TRequestFunction = async (req) => {
   const data = req.body as TNamaValidation;
-
-  // Instantiate repository untuk INSERT/UPDATE/DELETE
   const namaRepo = new NamaRepo();
   await namaRepo.insertData(data);
 
   return {
     message: 'Data berhasil dibuat'
-  };
-};
-
-// Dengan Service (untuk logic kompleks)
-export const processData: TRequestFunction = async (req) => {
-  const data = req.body as TNamaValidation;
-
-  // Call service (service handle SELECT + write operations)
-  const result = await namaService.process(data);
-
-  return {
-    message: 'Success',
-    data: result
   };
 };
 ```
@@ -204,58 +257,18 @@ const routes: RouteDefinition[] = [
 export default routes;
 ```
 
-### Service Template (Optional)
-```typescript
-import mysqlConnection from '@/libs/config/mysqlConnection';
-import NamaRepo from './nama.repo';
-import OtherRepo from '@/shared/other/other.repo';
-
-export const processData = async (data: any) => {
-  // Query SELECT langsung di service (tanpa repo)
-  const [dataFromDb] = await mysqlConnection.raw<any[]>(
-    'SELECT * FROM table_name WHERE id = ?',
-    [data.id]
-  );
-
-  // Business logic
-  const processed = {
-    ...dataFromDb,
-    calculated: dataFromDb.value * 2
-  };
-
-  // Write operations menggunakan repository
-  const namaRepo = new NamaRepo();
-  await namaRepo.updateData(data.id, processed);
-
-  return processed;
-};
-
-// Dengan Transaction Support
-export const processDataWithTransaction = async (data: any, conn: any) => {
-  // SELECT queries dengan connection
-  const [checkData] = await conn.raw<any[]>(
-    'SELECT * FROM table_name WHERE id = ?',
-    [data.id]
-  );
-
-  // Write operations dengan repository + transaction
-  const namaRepo = new NamaRepo(conn);
-  const otherRepo = new OtherRepo(conn);
-
-  await namaRepo.insertData(data);
-  await otherRepo.updateData(data);
-
-  return data;
-};
-```
 
 ### Repository Template (Optional)
 ```typescript
 import BaseRepository from '@/libs/BaseRepository';
 import { MySqlResultSetHeader } from '@knittotextile/knitto-mysql/dist/libs/MySqlConnector';
+import mysqlConnection from '@/libs/config/mysqlConnection';
 
 // Repository mencerminkan proses mutasi data dalam satu domain
 // BUKAN per-tabel, tapi per-proses bisnis yang bisa melibatkan multiple tables
+// DISARANKAN extend BaseRepository (tidak wajib)
+
+// Dengan BaseRepository (DISARANKAN)
 export default class CariPermintaanChemicalRepo extends BaseRepository {
   // Contoh: Proses insert cari permintaan (bisa ke multiple tables)
   async insertCariPermintaanChemical(data: {
@@ -321,6 +334,15 @@ export default class CariPermintaanChemicalRepo extends BaseRepository {
     );
   }
 }
+
+// Tanpa BaseRepository (jika tidak extend)
+export const insertUser = async (data: { name: string; email: string }) => {
+  const result = await mysqlConnection.raw<MySqlResultSetHeader>(
+    'INSERT INTO users (name, email) VALUES (?, ?)',
+    [data.name, data.email]
+  );
+  return result.insertId;
+};
 ```
 
 **Cara Menggunakan Repository:**
@@ -387,19 +409,291 @@ const result = await mysqlConnection.raw<any[]>(
 );
 ```
 
+### Domain Template
+```typescript
+import { InvalidParameterException } from '@knittotextile/knitto-core-backend';
+
+// Pure function - aturan bisnis murni
+export const validateUserAge = (age: number): boolean => {
+  if (age < 17) {
+    throw new InvalidParameterException('Umur minimal 17 tahun', { age });
+  }
+  return true;
+};
+
+// Transformasi data
+export const transformUserData = (user: any) => {
+  return {
+    id: user.id,
+    name: user.name.toUpperCase(),
+    email: user.email.toLowerCase(),
+    age: user.age
+  };
+};
+
+// Kalkulasi bisnis
+export const calculateDiscount = (price: number, discountPercent: number): number => {
+  if (discountPercent < 0 || discountPercent > 100) {
+    throw new InvalidParameterException('Discount harus antara 0-100', { discountPercent });
+  }
+  return price * (1 - discountPercent / 100);
+};
+```
+
+### Queries Template
+```typescript
+import mysqlConnection from '@/libs/config/mysqlConnection';
+import { NotFoundException } from '@knittotextile/knitto-core-backend';
+
+// Query SELECT - ramah untuk integration test
+export const getUserById = async (userId: string) => {
+  const [user] = await mysqlConnection.rawQuery<any[]>(
+    'SELECT * FROM users WHERE id = ? LIMIT 1',
+    [userId]
+  );
+  return user || null;
+};
+
+export const getUserByUsername = async (username: string) => {
+  const [user] = await mysqlConnection.rawQuery<any[]>(
+    'SELECT * FROM users WHERE username = ? LIMIT 1',
+    [username]
+  );
+  return user || null;
+};
+
+export const listUsers = async (filters: { status?: string; limit?: number }) => {
+  let query = 'SELECT * FROM users WHERE 1=1';
+  const params: any[] = [];
+
+  if (filters.status) {
+    query += ' AND status = ?';
+    params.push(filters.status);
+  }
+
+  query += ' ORDER BY created_at DESC';
+  
+  if (filters.limit) {
+    query += ' LIMIT ?';
+    params.push(filters.limit);
+  }
+
+  return await mysqlConnection.raw<any[]>(query, params);
+};
+```
+
+### Use-Case Template
+```typescript
+import { Request } from 'express';
+import { NotFoundException, InvalidParameterException } from '@knittotextile/knitto-core-backend';
+import * as queries from '../queries/auth.queries';
+import * as domain from '../domain/auth.domain';
+import * as repo from '../repo/auth.repo';
+
+// WAJIB ctx style dengan req object
+export const loginUseCase = async (ctx: {
+  req: Request;
+  username: string;
+  password: string;
+}) => {
+  // Query user
+  const user = await queries.getUserByUsername(ctx.username);
+  if (!user) {
+    throw new InvalidParameterException('Username atau password salah');
+  }
+
+  // Validasi dengan domain
+  const isValid = domain.validatePassword(ctx.password, user.password);
+  if (!isValid) {
+    throw new InvalidParameterException('Username atau password salah');
+  }
+
+  // Generate token dengan domain
+  const token = domain.generateToken(user);
+
+  return {
+    user: domain.transformUserResponse(user),
+    token
+  };
+};
+
+// Complex orchestration
+export const processOrderUseCase = async (ctx: {
+  req: Request;
+  orderData: any;
+}) => {
+  // Multiple steps dengan domain, queries, repo
+  const product = await queries.getProductById(ctx.orderData.productId);
+  if (!product) {
+    throw new NotFoundException('Product tidak ditemukan', { productId: ctx.orderData.productId });
+  }
+
+  const isValid = domain.validateOrder(ctx.orderData, product);
+  if (!isValid) {
+    throw new InvalidParameterException('Order tidak valid');
+  }
+
+  const orderRepo = new repo.OrderRepo();
+  const orderId = await orderRepo.createOrder(ctx.orderData);
+
+  return { orderId };
+};
+```
+
+### Service Template
+```typescript
+// External service call - ramah untuk integration test
+export const sendEmail = async (ctx: {
+  to: string;
+  subject: string;
+  body: string;
+}) => {
+  const response = await fetch('https://api.email-service.com/send', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      to: ctx.to,
+      subject: ctx.subject,
+      body: ctx.body
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Email service error: ${response.statusText}`);
+  }
+
+  return await response.json();
+};
+
+export const processPayment = async (ctx: {
+  amount: number;
+  cardNumber: string;
+}) => {
+  const response = await fetch('https://api.payment-gateway.com/charge', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      amount: ctx.amount,
+      cardNumber: ctx.cardNumber
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Payment gateway error: ${response.statusText}`);
+  }
+
+  return await response.json();
+};
+```
+
+### Helper Template
+```typescript
+// Pure utility function - tanpa business logic
+export const formatCurrency = (amount: number): string => {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR'
+  }).format(amount);
+};
+
+export const slugify = (text: string): string => {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+};
+
+export const generateRandomString = (length: number): string => {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let result = '';
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+};
+```
+
+### Unit Test Template (Domain)
+```typescript
+// __tests__/domain/auth.domain.spec.ts
+import * as domain from '../../domain/auth.domain';
+import { InvalidParameterException } from '@knittotextile/knitto-core-backend';
+
+describe('auth.domain', () => {
+  describe('validatePassword', () => {
+    it('should return true for valid password', () => {
+      const result = domain.validatePassword('password123', 'hashed_password');
+      expect(result).toBe(true);
+    });
+
+    it('should throw InvalidParameterException for invalid password', () => {
+      expect(() => {
+        domain.validatePassword('wrong', 'hashed_password');
+      }).toThrow(InvalidParameterException);
+    });
+  });
+
+  describe('generateToken', () => {
+    it('should generate valid token', () => {
+      const user = { id: 1, username: 'test' };
+      const token = domain.generateToken(user);
+      expect(token).toBeDefined();
+      expect(typeof token).toBe('string');
+    });
+  });
+});
+```
+
+### Unit Test Template (Helper)
+```typescript
+// __tests__/helper/auth.helper.spec.ts
+import * as helper from '../../helper/auth.helper';
+
+describe('auth.helper', () => {
+  describe('formatCurrency', () => {
+    it('should format number to currency', () => {
+      const result = helper.formatCurrency(1000000);
+      expect(result).toContain('Rp');
+      expect(result).toContain('1.000.000');
+    });
+  });
+
+  describe('slugify', () => {
+    it('should convert text to slug', () => {
+      const result = helper.slugify('Hello World!');
+      expect(result).toBe('hello-world');
+    });
+  });
+});
+```
+
 ## 🎯 Decision Guide
 
-### Kapan Buat Service?
+### Kapan Buat Domain?
 ✅ BUAT jika:
-- Business logic kompleks
-- Perlu koordinasi multiple repos
-- Logic dipakai di multiple controllers
-- Ada orchestration yang rumit
+- Ada aturan bisnis yang perlu di-validasi
+- Perlu transformasi data sesuai business rules
+- Ada kalkulasi bisnis yang kompleks
+- Logic yang pure (tidak ada side effects)
 
 ❌ JANGAN buat jika:
-- Logic sederhana
-- Hanya simple CRUD
-- Controller bisa handle langsung
+- Hanya transformasi data sederhana (bisa di helper)
+- Tidak ada business rules
+
+### Kapan Buat Queries?
+✅ BUAT jika:
+- Query SELECT yang reusable
+- Query yang dipakai di multiple tempat
+- Query yang perlu di-mock untuk testing
+
+❌ JANGAN buat jika:
+- Query SELECT sederhana yang hanya dipakai 1x (bisa langsung di controller)
 
 ### Kapan Buat Repository?
 ✅ BUAT jika:
@@ -411,8 +705,7 @@ const result = await mysqlConnection.raw<any[]>(
 - Operasi melibatkan multiple tables dalam satu proses
 
 ❌ JANGAN buat jika:
-- Hanya query SELECT (taruh di service)
-- Query SELECT yang reusable (tetap di service)
+- Hanya query SELECT (taruh di queries)
 - Query sederhana yang hanya dipakai 1x
 - Simple read operations
 
@@ -420,6 +713,49 @@ const result = await mysqlConnection.raw<any[]>(
 - Repository BUKAN per-tabel, tapi per-domain/proses bisnis
 - Satu repository bisa berisi operasi ke multiple tables
 - Fokus pada proses mutasi data, bukan struktur tabel
+- **DISARANKAN** extend BaseRepository (tidak wajib)
+
+### Kapan Buat Use-Case?
+✅ BUAT jika:
+- Flow kompleks dengan multiple steps
+- Perlu koordinasi multiple layer (domain, queries, repo, service)
+- Logic dipakai di multiple controllers
+- Ada orchestration yang rumit
+
+❌ JANGAN buat jika:
+- Flow sederhana (single query atau simple operation)
+- Hanya perlu 1-2 function calls
+- Controller bisa handle langsung
+
+### Kapan Buat Service?
+✅ BUAT jika:
+- Ada call ke external service/API
+- Perlu integrasi dengan third-party
+- Payment gateway, email service, dll
+
+❌ JANGAN buat jika:
+- Tidak ada external service call
+
+### Kapan Buat Helper?
+✅ BUAT jika:
+- Utility function yang tidak ada business logic
+- Format data, transform string, utility calculations
+- Function yang bisa di-reuse di multiple tempat
+
+❌ JANGAN buat jika:
+- Ada business logic (gunakan domain)
+- Hanya dipakai 1x (bisa inline di tempat yang memakai)
+
+### Kapan Langsung di Controller?
+✅ LANGSUNG di controller jika:
+- Simple query SELECT
+- Simple validation + single operation
+- Tidak perlu orchestration kompleks
+
+❌ JANGAN langsung di controller jika:
+- Flow kompleks dengan multiple steps
+- Perlu koordinasi multiple layer
+- Ada orchestration yang rumit (gunakan use-case)
 
 ### Kapan Pakai Shared?
 ✅ PAKAI shared/ jika:
@@ -471,8 +807,8 @@ import mysqlConnection from '../../../libs/config/mysqlConnection';
 1. ❌ Membuat helper di shared/ (gunakan libs/helpers/)
 2. ❌ Membuat business logic di controller
 3. ❌ Menggunakan camelCase/PascalCase untuk file/folder
-4. ❌ Membuat service untuk simple CRUD
-5. ❌ Membuat repo untuk query SELECT (taruh di service)
+4. ❌ Membuat use-case untuk flow sederhana (langsung di controller)
+5. ❌ Membuat repo untuk query SELECT (taruh di queries/)
 6. ❌ Membuat repo jika query hanya dipakai 1x
 7. ❌ Membuat repository per-tabel (harus per-domain/proses bisnis)
 8. ❌ Import dengan relative path panjang
@@ -482,28 +818,33 @@ import mysqlConnection from '../../../libs/config/mysqlConnection';
 12. ❌ Menggunakan CTE (Common Table Expressions) dalam query
 13. ❌ Menggunakan ROW_NUMBER() dalam query SQL
 14. ❌ Membuat operasi git yang destructive tanpa konfirmasi
+15. ❌ **Try-catch di use-case, domain, helper, queries, dan repo** (error handling di requestHandler)
+16. ❌ Use-case tanpa req object di ctx
+17. ❌ Use-case dengan multiple parameters (harus ctx style)
 
 ### WAJIB:
 1. ✅ Gunakan kebab-case untuk semua file/folder
 2. ✅ Ikuti domain-driven structure
 3. ✅ Validasi input menggunakan Valibot
 4. ✅ Gunakan module alias
-5. ✅ Pisahkan concerns (controller, service, repo)
-6. ✅ Query SELECT langsung di controller/service (tanpa repo)
+5. ✅ Pisahkan concerns (controller, domain, queries, repo, use-case, service, helper)
+6. ✅ Query SELECT di queries/ atau langsung di controller (tidak di repo)
 7. ✅ Repository HANYA untuk INSERT, UPDATE, DELETE
 8. ✅ Buat file request.ts untuk setiap fitur yang butuh validasi
 9. ✅ Export routes sebagai array
 10. ✅ Gunakan TypeScript dengan strict mode
-11. ✅ Buat spec.ts untuk testing
+11. ✅ **WAJIB unit test untuk domain dan helper** di `__tests__/`
 12. ✅ Follow konvensi penamaan database migration
+13. ✅ **Use-case WAJIB menggunakan ctx style dengan req object**
+14. ✅ **Error di-throw langsung, tidak ada try-catch di layer (use-case, domain, helper, queries, repo)**
 
 ## 🔍 Workflow Pembuatan Fitur Baru
 
 ### 1. Tentukan Kompleksitas
-- **Simple**: Controller + Routes + Request
-- **Medium**: + Service (jika butuh business logic)
-- **Complex**: + Repository (jika butuh data access layer)
-- **Very Complex**: + Sub-services folder
+- **Simple**: Controller + Routes + Request (query langsung di controller)
+- **Medium**: + Queries (jika query reusable) + Domain (jika ada business rules)
+- **Complex**: + Use-Case (jika flow kompleks) + Repo (jika ada write operations)
+- **Very Complex**: + Service (jika ada external calls) + Helper (jika ada utility)
 
 ### 2. Struktur File
 ```bash
@@ -516,27 +857,31 @@ import mysqlConnection from '../../../libs/config/mysqlConnection';
 # Medium Feature
 [nama-fitur]/
 ├─ [nama-fitur].controller.ts
-├─ [nama-fitur].service.ts
 ├─ [nama-fitur].request.ts
-└─ [nama-fitur].routes.ts
+├─ [nama-fitur].routes.ts
+├─ queries/
+│   └─ [nama-fitur].queries.ts
+└─ domain/
+    └─ [nama-fitur].domain.ts
 
 # Complex Feature
 [nama-fitur]/
 ├─ [nama-fitur].controller.ts
-├─ [nama-fitur].service.ts
-├─ [nama-fitur].repo.ts
-├─ [nama-fitur].request.ts
-└─ [nama-fitur].routes.ts
-
-# Very Complex Feature
-[nama-fitur]/
-├─ [nama-fitur].controller.ts
-├─ [nama-fitur].repo.ts
 ├─ [nama-fitur].request.ts
 ├─ [nama-fitur].routes.ts
-└─ services/
-   ├─ service-1.service.ts
-   └─ service-2.service.ts
+├─ queries/
+│   └─ [nama-fitur].queries.ts
+├─ domain/
+│   └─ [nama-fitur].domain.ts
+├─ repo/
+│   └─ [nama-fitur].repo.ts
+├─ use-case/
+│   └─ [nama-fitur].use-case.ts
+└─ __tests__/
+   ├─ domain/
+   │   └─ [nama-fitur].domain.spec.ts
+   └─ helper/
+       └─ [nama-fitur].helper.spec.ts (jika ada helper)
 ```
 
 ### 3. Implementasi Step
@@ -544,10 +889,13 @@ import mysqlConnection from '../../../libs/config/mysqlConnection';
 2. Buat request.ts dengan validation schema
 3. Buat controller.ts dengan handler functions
 4. Buat routes.ts dengan route definitions
-5. (Optional) Buat service.ts jika butuh business logic
-6. (Optional) Buat repo.ts jika butuh data access
-7. Buat spec.ts untuk testing
-8. Register routes di http/index.ts
+5. (Jika perlu) Buat queries/ untuk SELECT queries
+6. (Jika perlu) Buat domain/ untuk business rules + **WAJIB unit test**
+7. (Jika perlu) Buat repo/ untuk write operations
+8. (Jika perlu) Buat use-case/ untuk orchestration kompleks
+9. (Jika perlu) Buat service/ untuk external calls
+10. (Jika perlu) Buat helper/ untuk utility + **WAJIB unit test**
+11. Register routes di http/index.ts
 
 ## 🌐 Domain Organization
 
@@ -570,14 +918,60 @@ repositories/
 
 ## 🛠️ Error Handling
 
+### TIDAK BOLEH Try-Catch di Layer Berikut:
+- ❌ **Use-Case** - Error harus di-throw
+- ❌ **Domain** - Error harus di-throw
+- ❌ **Helper** - Error harus di-throw
+- ❌ **Queries** - Error harus di-throw
+- ❌ **Repo** - Error harus di-throw
+
+### Alasan:
+- Error handling sudah dilakukan oleh `requestHandler` middleware dari `@knittotextile/knitto-http`
+- Try-catch di layer ini akan mengganggu error handling yang sudah terpusat
+- Error yang di-throw akan otomatis ditangkap dan diformat oleh middleware
+
+### Contoh yang BENAR:
 ```typescript
-import { GeneralException, InvalidParameterException } from '@knittotextile/knitto-core-backend';
+// ✅ GOOD - No try-catch, error di-throw
+export const getUserById = async (userId: string) => {
+  const user = await queries.getUserById(userId);
+  if (!user) {
+    throw new NotFoundException('User tidak ditemukan', { userId });
+  }
+  return user;
+};
+
+// ❌ BAD - Ada try-catch
+export const getUserById = async (userId: string) => {
+  try {
+    const user = await queries.getUserById(userId);
+    return user;
+  } catch (error) {
+    throw error; // Jangan lakukan ini
+  }
+};
+```
+
+### Exception Classes:
+```typescript
+import {
+  GeneralException,
+  InvalidParameterException,
+  NotFoundException,
+  NotAuthorizationException
+} from '@knittotextile/knitto-core-backend';
 
 // Untuk error validasi parameter
-throw new InvalidParameterException('Pesan error');
+throw new InvalidParameterException('Pesan error', { context });
+
+// Untuk data tidak ditemukan
+throw new NotFoundException('Data tidak ditemukan', { id });
+
+// Untuk akses ditolak
+throw new NotAuthorizationException('Akses ditolak', { userId });
 
 // Untuk error general
-throw new GeneralException('Pesan error');
+throw new GeneralException('Pesan error', { context });
 ```
 
 ## 📚 Code Style
@@ -603,13 +997,25 @@ throw new GeneralException('Pesan error');
 10. **Maintainability**: Code harus mudah dibaca dan dimodifikasi
 11. **Repository Pattern**:
     - Repository HANYA untuk write operations (INSERT, UPDATE, DELETE)
-    - Query SELECT langsung di controller/service tanpa repository
+    - Query SELECT di queries/ atau langsung di controller, tidak di repo
     - Repository mencerminkan proses mutasi data dalam domain, BUKAN per-tabel
     - Satu repo bisa berisi operasi ke multiple tables dalam satu proses bisnis
-    - WAJIB extends BaseRepository
+    - **DISARANKAN extends BaseRepository** (tidak wajib)
     - Export class, BUKAN instance
-    - Gunakan `this.getConnection()` untuk akses database
+    - Gunakan `this.getConnection()` untuk akses database jika extend BaseRepository
     - Constructor support optional connection untuk transaction
+12. **Error Handling**:
+    - TIDAK BOLEH try-catch di use-case, domain, helper, queries, repo
+    - Error harus di-throw langsung
+    - Error handling dilakukan oleh requestHandler middleware
+13. **Use-Case Pattern**:
+    - WAJIB menggunakan ctx style dengan req object
+    - TIDAK WAJIB - hanya untuk flow kompleks
+    - Simple flow langsung di controller
+14. **Testing**:
+    - WAJIB unit test untuk domain dan helper
+    - File test di `__tests__/domain/` dan `__tests__/helper/`
+    - Naming: `[nama-file].spec.ts`
 
 ## 📖 Referensi
 

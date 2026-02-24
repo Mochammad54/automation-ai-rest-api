@@ -70,7 +70,6 @@ export default [
 			'@typescript-eslint/no-redundant-type-constituents': 'error',
 			'@typescript-eslint/no-require-imports': 'error',
 			'@typescript-eslint/no-this-alias': 'error',
-			'@typescript-eslint/no-unnecessary-type-assertion': 'error',
 			'@typescript-eslint/no-unnecessary-type-constraint': 'error',
 			'@typescript-eslint/no-unsafe-argument': 'off',
 			'@typescript-eslint/no-unsafe-assignment': 'off',

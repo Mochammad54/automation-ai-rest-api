@@ -1,5 +1,5 @@
-import { logger } from '@knittotextile/knitto-core-backend';
-import { ExpressServer } from '@knittotextile/knitto-http';
+import { logger, dump } from '@knittotextile/knitto-core-backend';
+import { createHttpServer, startHttpServer, pushGlobalHttpMiddleware } from '@knittotextile/knitto-http';
 import { APP_PORT_HTTP } from '@/libs/config';
 import path from 'path';
 import authorizeMiddleware from '@/libs/middlewares/authorization.middleware';
@@ -8,7 +8,7 @@ import idempotencyRequest from '@/libs/middlewares/idempotency-request';
 
 async function httpServer() {
 	try {
-		const server = new ExpressServer({
+		const server = createHttpServer({
 			routerPath: {
 				basePath: __dirname,
 				exceptDir: [path.join(__dirname, 'middlewares')]
@@ -18,13 +18,14 @@ async function httpServer() {
 
 		// semua endpoint secara default perlu login,
 		// jika ingin bypass pengecekan token tambahkan path ke file ./libs/config/guestPathHttp.ts
-		server.pushGlobalMiddleware(authorizeMiddleware);
+		pushGlobalHttpMiddleware(server, authorizeMiddleware);
 		gracefulShutdown.setServer(server.httpServer);
-		server.pushGlobalMiddleware(idempotencyRequest);
+		pushGlobalHttpMiddleware(server, idempotencyRequest);
 
-		await server.start();
+		await startHttpServer(server);
 	} catch (error) {
-		logger.error('HTTP server error');
+		logger.error({ err: error }, 'HTTP server error');
+		dump(error);
 		throw error;
 	}
 }
