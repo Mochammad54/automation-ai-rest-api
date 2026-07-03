@@ -1,17 +1,34 @@
-import mysqlConnection from '@/libs/config/mysqlConnection';
+import bcrypt from 'bcryptjs';
+import { pgQueryOne } from '@/libs/config/postgresConnection';
 
 export const getUserByUsernameAndPassword = async (username: string, password: string) => {
-	const [user] = await mysqlConnection.raw<Entity.IUser[]>(
-		'SELECT * FROM user WHERE username = ? AND password = md5(?) LIMIT 1',
-		[username, password]
+	const row = await pgQueryOne<AutomationEntity.IUser>(
+		'SELECT * FROM users WHERE username = $1 LIMIT 1',
+		[username]
 	);
-	return user || null;
+	if (!row) return null;
+	const ok = await bcrypt.compare(password, row.password_hash);
+	if (!ok) return null;
+	return {
+		id_user: row.id,
+		nama: row.name,
+		username: row.username,
+		level: 'IMPLEMENTOR',
+		password: '',
+	} as Entity.IUser;
 };
 
 export const getUserById = async (userId: number) => {
-	const [user] = await mysqlConnection.raw<Entity.IUser[]>(
-		'SELECT * FROM user WHERE id_user = ? LIMIT 1',
+	const row = await pgQueryOne<AutomationEntity.IUser>(
+		'SELECT * FROM users WHERE id = $1 LIMIT 1',
 		[userId]
 	);
-	return user || null;
+	if (!row) return null;
+	return {
+		id_user: row.id,
+		nama: row.name,
+		username: row.username,
+		level: 'IMPLEMENTOR',
+		password: '',
+	} as Entity.IUser;
 };

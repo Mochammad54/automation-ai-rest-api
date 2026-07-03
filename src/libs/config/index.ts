@@ -8,6 +8,17 @@ export const DEBUG_QUERY = process.env.DEBUG_QUERY ?? 'true';
 export const APP_SECRET_KEY = process.env.APP_SECRET_KEY || 'secret';
 export const APP_PORT_HTTP = String(process.env.APP_PORT_HTTP) || '8000';
 
+export const postgresConfig = {
+	HOST: process.env.DB_HOST_POSTGRES || 'localhost',
+	NAME: process.env.DB_NAME_POSTGRES || 'automation_ai',
+	USER: process.env.DB_USER_POSTGRES || 'postgres',
+	PORT: process.env.DB_PORT_POSTGRES || '5432',
+	PASSWORD: process.env.DB_PASS_POSTGRES || 'postgres'
+};
+
+export const APP_WS_PORT = String(process.env.APP_WS_PORT || '3060');
+export const CURSOR_API_KEY_ENV = process.env.CURSOR_API_KEY || '';
+
 export const mysqlConfig = {
 	HOST: process.env.DB_HOST_MYSQL || 'localhost',
 	NAME: process.env.DB_NAME_MYSQL || 'db',

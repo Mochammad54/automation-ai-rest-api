@@ -1,5 +1,5 @@
 {
-	"name": "rest-boilerplate-ts",
+	"name": "rest-automation-test",
 	"version": "0.10.0",
 	"description": "Production-ready TypeScript REST API Boilerplate untuk Knitto Textile - Built with Express.js, MySQL, and Domain-Driven Design",
 	"main": "dist/index.js",
@@ -31,7 +31,8 @@
 		"lint:fix": "eslint --fix **/*.ts",
 		"test": "jest",
 		"test:watch": "jest --watch",
-		"test:coverage": "jest --coverage"
+		"test:coverage": "jest --coverage",
+		"seed:admin": "node scripts/seed-admin.mjs"
 	},
 	"keywords": [
 		"typescript",
@@ -62,6 +63,7 @@
 		"jsonwebtoken": "~9.0.3",
 		"module-alias": "~2.2.3",
 		"moment": "^2.30.1",
+		"pg": "^8.13.1",
 		"socket.io": "4",
 		"tslib": "~2.6.2",
 		"valibot": "~1.2.0"
@@ -72,6 +74,7 @@
 		"@types/jsonwebtoken": "~9.0.10",
 		"@types/module-alias": "~2.0.4",
 		"@types/node": "~20.10.4",
+		"@types/pg": "^8.11.10",
 		"@typescript-eslint/eslint-plugin": "^8.53.1",
 		"@typescript-eslint/parser": "^8.53.1",
 		"eslint": "~9.39.2",

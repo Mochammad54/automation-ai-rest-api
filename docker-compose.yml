@@ -1,28 +1,40 @@
-version: '3'
+version: '3.8'
 
 services:
-  build:
-    image: knitto_boiler_plate
-    restart: always
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: automation_ai
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../database/migrations/001_automation_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - '${APP_PORT_HTTP:-8000}:8000'
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      APP_SECRET_KEY: ${APP_SECRET_KEY}
+      APP_PORT_HTTP: 8000
+      DB_HOST_POSTGRES: postgres
+      DB_NAME_POSTGRES: automation_ai
+      DB_USER_POSTGRES: postgres
+      DB_PASS_POSTGRES: postgres
+      DB_PORT_POSTGRES: 5432
+      CURSOR_API_KEY: ${CURSOR_API_KEY:-}
     volumes:
       - ./storage:/app/storage
-    working_dir: /app
-    ports:
-      - ${APP_PORT_HTTP}:8000
-    environment:
-     - NODE_ENV=${NODE_ENV}
-     - APP_SECRET_KEY=${APP_SECRET_KEY}
-     - DB_HOST_MYSQL=${DB_HOST_MYSQL}
-     - DB_NAME_MYSQL=${DB_NAME_MYSQL}
-     - DB_USER_MYSQL=${DB_USER_MYSQL}
-     - DB_PASS_MYSQL=${DB_PASS_MYSQL}
-     - DB_PORT_MYSQL=${DB_PORT_MYSQL}
-     - RABBITMQ_URL=${RABBITMQ_URL}
 
-networks:
-  default:
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 172.10.1.0/24
-          gateway: 172.10.1.1
+volumes:
+  pgdata:
