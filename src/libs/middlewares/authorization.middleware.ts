@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { ExpressType, sendResponse } from '@knittotextile/knitto-http';
 import { APP_SECRET_KEY } from '@/libs/config';
-import mysqlConnection from '@/libs/config/mysqlConnection';
+import * as authQueries from '@/app/http/auth/queries/auth.queries';
 import guestPath from '../config/guestPathHttp';
 
 const authorizeMiddleware = (
@@ -75,17 +75,7 @@ const authorizeMiddleware = (
 						res
 					);
 				} else {
-					const [user] = await mysqlConnection.raw<
-						Array<{
-							id_user: number;
-							nama: string;
-							username: string;
-							level: string;
-						}>
-					>(
-						'SELECT id_user, nama, username, level FROM user WHERE id_user = ?',
-						[decode.id_user]
-					);
+					const user = await authQueries.getUserById(decode.id_user);
 
 					if (!user) {
 						sendResponse(

@@ -27,6 +27,11 @@ const guestPath: IGuestPathCfg[] = [
 	{
 		path: '/',
 		method: ['get']
+	},
+	{
+		path: '/internal/automation/jobs',
+		withSubPath: true,
+		method: ['patch']
 	}
 ];
 

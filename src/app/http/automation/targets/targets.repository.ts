@@ -30,6 +30,14 @@ export default class TargetsRepository extends PostgresBaseRepository {
 		);
 	}
 
+	async findAnyActive() {
+		return await this.rawOne<AutomationEntity.ITarget>(
+			`SELECT * FROM automation_targets
+       WHERE is_active = true
+       ORDER BY updated_at DESC LIMIT 1`
+		);
+	}
+
 	async create(data: {
 		name: string;
 		target_type: 'web' | 'electron';

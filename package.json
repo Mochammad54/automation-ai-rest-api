@@ -32,7 +32,11 @@
 		"test": "jest",
 		"test:watch": "jest --watch",
 		"test:coverage": "jest --coverage",
-		"seed:admin": "node scripts/seed-admin.mjs"
+		"seed:admin": "node scripts/seed-admin.mjs",
+		"install:bridge": "pnpm install --dir bridge",
+		"build:bridge": "pnpm --dir bridge run build",
+		"dev:bridge:socket": "pnpm --dir bridge run dev:socket",
+		"dev:bridge-cursor": "pnpm --dir bridge run dev:bridge-cursor"
 	},
 	"keywords": [
 		"typescript",

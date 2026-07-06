@@ -18,6 +18,8 @@ export const postgresConfig = {
 
 export const APP_WS_PORT = String(process.env.APP_WS_PORT || '3060');
 export const CURSOR_API_KEY_ENV = process.env.CURSOR_API_KEY || '';
+export const BRIDGE_WS_HTTP = process.env.BRIDGE_WS_HTTP || `http://localhost:${APP_WS_PORT}`;
+export const BRIDGE_INTERNAL_SECRET = process.env.BRIDGE_INTERNAL_SECRET || 'dev-bridge-secret';
 
 export const mysqlConfig = {
 	HOST: process.env.DB_HOST_MYSQL || 'localhost',
